@@ -238,9 +238,23 @@ end
 
 v18()
 function initWakeLock()
-  if not v2 then
-    v2 = context.getSystemService(Context.POWER_SERVICE).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "SpeechRecognition")
-  end
+  pcall(function()
+    if not v2 then
+      local pm = context.getSystemService(Context.POWER_SERVICE)
+      if pm then
+        v2 = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "SpeechRecognition")
+      end
+    end
+  end)
+end
+
+local function acquireWakeLockSafe()
+  initWakeLock()
+  pcall(function()
+    if v2 and v2.isHeld and not v2.isHeld() then
+      v2.acquire()
+    end
+  end)
 end
 
 function setUILanguage(arg)
@@ -251,29 +265,27 @@ function setUILanguage(arg)
 end
 
 local function v19()
-  if not text5 then
-    text5 = context.getSystemService(Context.SENSOR_SERVICE)
-    text = text5.getDefaultSensor(Sensor.TYPE_PROXIMITY)
-    if text then
-      v = luajava.createProxy("android.hardware.SensorEventListener", {
-        onSensorChanged = function(arg)
-          local v44 = arg.sensor.getType()
-          local v45 = Sensor.TYPE_PROXIMITY
-          if v44 == v45 then
-            v44 = arg.values[0]
-            v45 = text.getMaximumRange()
-            if v44 < v45 then
-              if v38 then
+  pcall(function()
+    if not text5 then
+      text5 = context.getSystemService(Context.SENSOR_SERVICE)
+      if text5 then
+        text = text5.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+      end
+      if text then
+        v = luajava.createProxy("android.hardware.SensorEventListener", {
+          onSensorChanged = function(arg)
+            pcall(function()
+              if arg.sensor.getType() == Sensor.TYPE_PROXIMITY and arg.values[0] < text.getMaximumRange() and v38 then
                 v38.stop()
               end
-            end
-          end
-        end,
-        onAccuracyChanged = function(arg, arg2)
-        end,
-      })
+            end)
+          end,
+          onAccuracyChanged = function(arg, arg2)
+          end,
+        })
+      end
     end
-  end
+  end)
 end
 
 function updateTTS()
@@ -1021,16 +1033,8 @@ local function v24(arg, arg2, arg3)
       return
     end
   end
-  v44 = settings.useAIMode
-  if v44 then
-    initWakeLock()
-    v44 = v2
-    if v44 then
-      v44 = v2.isHeld()
-      if not v44 then
-        v2.acquire()
-      end
-    end
+  if settings.useAIMode then
+    acquireWakeLockSafe()
     v44 = (arg2 ~= "") and ("The context of the text is: " .. arg2 .. "\n") or ""
     v46 = settings.addEmoji and "Incorporate suitable emojis where they add value but must add.\n" or "Preserve any existing emojis but do not add new ones.\n"
     v39 = (settings.selectedMode ~= "normal") and ("Reshape the text entirely in " .. settings.selectedMode .. " format.\n") or ""
@@ -1118,17 +1122,14 @@ function v25(arg, arg2, onTextCallback)
     v40 = v40.playSoundTick
     v40()
   end
-  initWakeLock()
-  v40 = v2
-  if v40 then
-    v40 = v2.isHeld
-    v40 = v40()
-    if not v40 then
-      v40 = v2.acquire
-      v40()
-    end
+  acquireWakeLockSafe()
+  local okSR, recognizer = pcall(function() return SpeechRecognizer.createSpeechRecognizer(this) end)
+  if not okSR or not recognizer then
+    releaseWakeLockSafe()
+    service.speak(t("Speech recognition is not available on this device"))
+    return
   end
-  v40 = SpeechRecognizer.createSpeechRecognizer(this)
+  v40 = recognizer
   local val3 = luajava.createProxy("android.speech.RecognitionListener", {
     onResults = function(arg3)
       local v44 = arg3.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -1175,12 +1176,19 @@ function v25(arg, arg2, onTextCallback)
       releaseWakeLockSafe()
     end,
   })
-  local text6 = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-  text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-  text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[arg])
-  text6.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this.getPackageName())
-  v40.setRecognitionListener(val3)
-  v40.startListening(text6)
+  local okListen = pcall(function()
+    local text6 = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[arg])
+    text6.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this.getPackageName())
+    v40.setRecognitionListener(val3)
+    v40.startListening(text6)
+  end)
+  if not okListen then
+    pcall(function() v40.destroy() end)
+    releaseWakeLockSafe()
+    service.speak(t("Could not start speech recognition"))
+  end
 end
 
 function startChatVoiceInput(onTextCallback)
@@ -2447,10 +2455,34 @@ function showFeedbackUISettingsDialog()
   })
 end
 
-local PLUGIN_VERSION_CODE = 1
-local PLUGIN_VERSION_NAME = "1.0"
+local PLUGIN_VERSION_CODE = 2
+local PLUGIN_VERSION_NAME = "1.1"
 local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 local updateDlg = nil
+
+function formatWhatsNewMultiline(rawVal)
+  local lines = {}
+  if type(rawVal) == "table" then
+    for _, item in ipairs(rawVal) do
+      local cleaned = stripMarkdownSymbols(tostring(item or ""))
+      if cleaned ~= "" then
+        table.insert(lines, cleaned)
+      end
+    end
+  elseif type(rawVal) == "string" then
+    local normalized = tostring(rawVal):gsub("\r\n", "\n"):gsub("\r", "\n")
+    for line in normalized:gmatch("[^\n]+") do
+      local cleaned = stripMarkdownSymbols(line)
+      if cleaned ~= "" then
+        table.insert(lines, cleaned)
+      end
+    end
+  end
+  if #lines == 0 then
+    return t("No changelog notes provided.")
+  end
+  return table.concat(lines, "\n")
+end
 
 function getLocalVersionCode()
   local saved = tonumber(tbl3.getString("installed_version_code", tostring(PLUGIN_VERSION_CODE))) or PLUGIN_VERSION_CODE
@@ -2597,8 +2629,10 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
         layout_height = "wrap_content",
         textColor = "#F8FAFC",
         backgroundColor = "#1E293B",
-        textSize = 13,
+        textSize = "14sp",
         padding = "12dp",
+        singleLine = false,
+        maxLines = 60,
       },
       {
         Button,
@@ -2660,9 +2694,8 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
               activeManifest = dec
               local rCode = tonumber(dec.version_code) or 0
               local rVer = tostring(dec.version or rCode)
-              local notes = trim(tostring(dec.whats_new or ""))
-              if notes == "" then notes = t("No changelog notes provided.") end
-              if updater_whats_new_text then updater_whats_new_text.setText(stripMarkdownSymbols(notes)) end
+              local notes = formatWhatsNewMultiline(dec.whats_new)
+              if updater_whats_new_text then updater_whats_new_text.setText(notes) end
               if rCode > getLocalVersionCode() then
                 if updater_status_text then
                   updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
@@ -2702,10 +2735,9 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
   local function renderManifest(dec)
     local rCode = tonumber(dec.version_code) or 0
     local rVer = tostring(dec.version or rCode)
-    local notes = trim(tostring(dec.whats_new or ""))
-    if notes == "" then notes = t("No changelog notes provided.") end
+    local notes = formatWhatsNewMultiline(dec.whats_new)
     pcall(function()
-      if updater_whats_new_text then updater_whats_new_text.setText(stripMarkdownSymbols(notes)) end
+      if updater_whats_new_text then updater_whats_new_text.setText(notes) end
       if rCode > localCode then
         if updater_status_text then
           updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
@@ -2927,8 +2959,10 @@ function showSettings()
         layout_height = "wrap_content",
         textColor = "#F8FAFC",
         backgroundColor = "#1E293B",
-        textSize = "13sp",
-        padding = "10dp",
+        textSize = "14sp",
+        padding = "12dp",
+        singleLine = false,
+        maxLines = 40,
         visibility = View.GONE,
       },
       {
@@ -3284,26 +3318,31 @@ function backupSettings()
   v40.recent_languages = table.concat(recentLanguages, ",")
   v40.word_dictionary = v37
   v40.custom_action_menu_json = tbl3.getString("custom_action_menu_json", "")
+  local payloadJson = cjson.encode(v40)
   local v41 = text4 .. "Quick AI Dictation Backup.json"
   local text6 = io.open(v41, "w")
+  if not text6 and v36 and v36 ~= "" then
+    ensureDirExists(v36)
+    text6 = io.open(v36 .. "Quick AI Dictation Backup.json", "w")
+  end
   if text6 then
-    text6:write(cjson.encode(v40))
+    text6:write(payloadJson)
     text6:close()
-    v41 = true
-    do return v41 end
+    return true
   end
   return false
 end
 
 function restoreSettings()
   local text7
-  local v43 = text4 .. "Quick AI Dictation Backup.json"
-  local text6 = "r"
-  local v42 = io.open(v43, "r")
+  local v42 = io.open(text4 .. "Quick AI Dictation Backup.json", "r")
+  if not v42 and v36 and v36 ~= "" then
+    v42 = io.open(v36 .. "Quick AI Dictation Backup.json", "r")
+  end
   if not v42 then
     return false, "Backup file not found"
   end
-  v43 = v42:read("*all")
+  local v43 = v42:read("*all")
   v42:close()
   local v44 = v43
   text6, text7 = pcall(cjson.decode, v44)
@@ -4103,9 +4142,15 @@ function safeChatDialog()
   end
 end
 
-local okNet, connMgr = pcall(function() return context.getSystemService(Context.CONNECTIVITY_SERVICE) end)
-local v32 = okNet and connMgr and connMgr.getActiveNetworkInfo() or nil
-if settings.useAIMode and not (v32 and v32.isConnected()) then
+local okNet, isNetConnected = pcall(function()
+  local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+  local netInfo = connMgr and connMgr.getActiveNetworkInfo()
+  if netInfo ~= nil then
+    return netInfo.isConnected() == true
+  end
+  return true
+end)
+if okNet and isNetConnected == false and settings.useAIMode then
   settings.useAIMode = false
 end
 v20()

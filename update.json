@@ -1,8 +1,8 @@
 {
   "name": "Quick AI Dictation",
-  "version": "1.0",
-  "version_code": 1,
-  "whats_new": "1. Added One-Tap Auto Updater & What's New checker.\n2. Replaced default AI provider with Quick Dictate Pro automatic multi-endpoint failover.\n3. Added Custom API Secondary Fallback + Fallback to Quick Dictate Pro switch.\n4. Added Customize Action Menu (show/hide, reorder, rename, reset).\n5. Improved Chat with AI (direct voice input, active/replying model label, markdown star cleanup).\n6. Hidden server message and refresh button by default until toggled.",
+  "version": "1.1",
+  "version_code": 2,
+  "whats_new": "1. Upgraded Default AI Provider to Quick Dictate Pro with automatic multi-endpoint failover (no API key needed).\n2. Added Custom API Secondary Fallback plus optional automatic fallback to Quick Dictate Pro.\n3. Added One-Tap Auto Updater with clean multi-line What's New changelog.\n4. Added Customize Action Menu (show/hide, move up/down, rename, preview, reset).\n5. Improved Chat with AI with direct voice input, active/replying model indicator, dark UI, and Android 9-16 share fix.\n6. Cleaned Markdown star (*) symbols for clear voice typing and TTS playback.\n7. Hidden server message and Refresh button until opened, plus full ROM permission and crash-safety hardening.",
   "files": [
     {
       "path": "S_S/S M.mp3",
@@ -26,7 +26,7 @@
       "path": "Translation strings/English.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/English.lua",
       "min_bytes": 50,
-      "sha256": "ba74734022b82956a2fdb42fb3979a536bda6373186df8624bc83dd2c19c07b1"
+      "sha256": "ada01389f631417796736881abd031f314d9feef3c867b0f385103aaad892ff3"
     },
     {
       "path": "Translation strings/Hindi.lua",
@@ -110,13 +110,13 @@
       "path": "c_w_a.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/c_w_a.lua",
       "min_bytes": 50,
-      "sha256": "35ff22e3007c80a5b8f9c35e6fb049134223360d80e4da6b34c82ebe5d5fb1a7"
+      "sha256": "6e496d3a65edd6d449572ca35f85f26bc58f62acb7b4a60f6b2fa86ac87e44d7"
     },
     {
       "path": "devs.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/devs.lua",
       "min_bytes": 50,
-      "sha256": "bfea8a1c5ecd86254482d8b7bb0c55866132259d8e4f2deacd8639cfd02b9b79"
+      "sha256": "b25f24a363acb0e0ef91e983be1aa2a7a6f5f25a8ea79d47151d369fabadeeb4"
     },
     {
       "path": "l_l.lua",
@@ -134,7 +134,7 @@
       "path": "main.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/main.lua",
       "min_bytes": 50,
-      "sha256": "9cceabace3338f4c9a208898722f99a076e80e7e9fca78c3aa8066d87c2d7514"
+      "sha256": "6f3203243044b8ad279d1e528d511884863758f43030e4bf683add146ca9823c"
     }
   ]
 }

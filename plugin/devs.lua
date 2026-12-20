@@ -13,7 +13,9 @@ local function openExternalUrl(urlStr, spokenMsg)
   end)
   if not ok then
     pcall(function()
-      context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlStr)))
+      local fallbackIntent = Intent(Intent.ACTION_VIEW, Uri.parse(urlStr))
+      fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(fallbackIntent)
     end)
   end
 end

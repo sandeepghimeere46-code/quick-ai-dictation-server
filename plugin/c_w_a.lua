@@ -35,11 +35,12 @@ function btn(label, bgColor, onClick2, weight)
 end
 
 function showChatDialog()
-  local tbl = { layout_width = "fill", layout_height = "fill" }
+  local tbl = { layout_width = "fill", layout_height = "fill", backgroundColor = "#0F172A" }
   local tbl2 = {
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
     layout_height = "wrap_content",
+    padding = "12dp",
     gravity = "top",
   }
   local v8 = {
@@ -72,7 +73,9 @@ function showChatDialog()
         local v16 = Intent(Intent.ACTION_SEND)
         v16.setType("text/plain")
         v16.putExtra(Intent.EXTRA_TEXT, v12)
-        context.startActivity(Intent.createChooser(v16, t("Select an app to share response on.")))
+        local chooser = Intent.createChooser(v16, t("Select an app to share response on."))
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
         speak(t("Select an app to share response on."))
       end)
     end
@@ -139,6 +142,10 @@ function showChatDialog()
     layout_width = "fill",
     layout_height = "wrap_content",
     text = "",
+    textColor = "#93C5FD",
+    backgroundColor = "#1E293B",
+    padding = "10dp",
+    singleLine = false,
     visibility = View.GONE,
   }
   tbl2[4] = {
@@ -147,6 +154,10 @@ function showChatDialog()
     layout_width = "fill",
     layout_height = "wrap_content",
     text = "",
+    textColor = "#F8FAFC",
+    backgroundColor = "#1E293B",
+    padding = "12dp",
+    singleLine = false,
     visibility = View.GONE,
   }
   tbl2[5] = v8
