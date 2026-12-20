@@ -7,9 +7,29 @@ POPULAR_APP_TEMPLATES = {
   { name = "YouTube", packageName = "com.google.android.youtube" },
 }
 
+APP_TRANSLATE_MODES = {
+  { id = "keep", label = "Keep Global Translate Setting" },
+  { id = "on", label = "Force Translate ON" },
+  { id = "off", label = "Force Translate OFF" },
+}
+
 lastDetectedPackage = lastDetectedPackage or ""
 appRulesDlg = nil
 appRuleItemDlg = nil
+
+local function normalizeTranslateMode(val)
+  local v = trim(tostring(val or "keep")):lower()
+  if v == "on" or v == "off" then return v end
+  return "keep"
+end
+
+local function getTranslateModeLabel(val)
+  local m = normalizeTranslateMode(val)
+  for _, item in ipairs(APP_TRANSLATE_MODES) do
+    if item.id == m then return t(item.label) end
+  end
+  return t("Keep Global Translate Setting")
+end
 
 function detectActivePackageName(nodeHint)
   local target = nodeHint
@@ -56,6 +76,7 @@ function loadAppStyleRules()
         packageName = trim(item.packageName),
         appName = trim(item.appName or "") ~= "" and trim(item.appName) or trim(item.packageName),
         styleId = normalizeTextStyle(item.styleId or "normal"),
+        translateMode = normalizeTranslateMode(item.translateMode or "keep"),
       })
     end
   end
@@ -70,23 +91,41 @@ function saveAppStyleRules(list)
   end
 end
 
-function resolveEffectiveTextStyle(pkgName)
-  local baseStyle = normalizeTextStyle(settings.selectedMode)
+local function findMatchingAppRule(pkgName)
   if not settings.enableAppStyleRules then
-    return baseStyle
+    return nil
   end
   local qPkg = trim(tostring(pkgName or "")):lower()
   if qPkg == "" then
-    return baseStyle
+    return nil
   end
   local rules = loadAppStyleRules()
   for _, rule in ipairs(rules) do
     local rPkg = trim(tostring(rule.packageName or "")):lower()
     if rPkg ~= "" and (qPkg == rPkg or qPkg:find(rPkg, 1, true)) then
-      return normalizeTextStyle(rule.styleId)
+      return rule
     end
   end
+  return nil
+end
+
+function resolveEffectiveTextStyle(pkgName)
+  local baseStyle = normalizeTextStyle(settings.selectedMode)
+  local rule = findMatchingAppRule(pkgName)
+  if rule then
+    return normalizeTextStyle(rule.styleId)
+  end
   return baseStyle
+end
+
+function resolveEffectiveTranslateEnabled(pkgName, baseTranslate)
+  local rule = findMatchingAppRule(pkgName)
+  if rule then
+    local tm = normalizeTranslateMode(rule.translateMode)
+    if tm == "on" then return true end
+    if tm == "off" then return false end
+  end
+  return baseTranslate == true
 end
 
 function showAppStyleRulesDialog()
@@ -97,11 +136,18 @@ function showAppStyleRulesDialog()
   detectActivePackageName(nil)
   local rules = loadAppStyleRules()
   local pendingStyleId = normalizeTextStyle(settings.selectedMode)
+  local pendingTranslateMode = "keep"
 
   local rows = {}
   for idx, rule in ipairs(rules) do
     local styleLbl = getTextStyleDisplayLabel(rule.styleId)
-    table.insert(rows, idx .. ". " .. tostring(rule.appName) .. " (" .. tostring(rule.packageName) .. ") -> " .. styleLbl)
+    local rowTxt = idx .. ". " .. tostring(rule.appName) .. " (" .. tostring(rule.packageName) .. ") -> " .. styleLbl
+    if rule.translateMode == "on" then
+      rowTxt = rowTxt .. " [" .. t("Translate") .. ": " .. t("Yes") .. "]"
+    elseif rule.translateMode == "off" then
+      rowTxt = rowTxt .. " [" .. t("Translate") .. ": " .. t("No") .. "]"
+    end
+    table.insert(rows, rowTxt)
   end
   if #rows == 0 then
     table.insert(rows, t("No app style rules added yet"))
@@ -110,6 +156,11 @@ function showAppStyleRulesDialog()
   local templateLabels = { t("Select a popular app template...") }
   for _, tpl in ipairs(POPULAR_APP_TEMPLATES) do
     table.insert(templateLabels, tpl.name .. " (" .. tpl.packageName .. ")")
+  end
+
+  local translateModeLabels = {}
+  for _, tm in ipairs(APP_TRANSLATE_MODES) do
+    table.insert(translateModeLabels, t(tm.label))
   end
 
   appRulesDlg = dlgCreate(t("App Auto Style Rules"), {
@@ -164,6 +215,22 @@ function showAppStyleRulesDialog()
         hintTextColor = "#94A3B8",
         padding = "10dp",
         singleLine = true,
+      },
+      {
+        TextView,
+        text = t("Per-App Auto Translation"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "6dp",
+      },
+      {
+        Spinner,
+        id = "app_rule_translate_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#FFFFFF",
       },
       {
         LinearLayout,
@@ -222,7 +289,7 @@ function showAppStyleRulesDialog()
         if lbl == "" then
           lbl = pkg
         end
-        local updated = { { appName = lbl, packageName = pkg, styleId = pendingStyleId } }
+        local updated = { { appName = lbl, packageName = pkg, styleId = pendingStyleId, translateMode = pendingTranslateMode } }
         for _, item in ipairs(rules) do
           if tostring(item.packageName):lower() ~= pkg:lower() then
             table.insert(updated, item)
@@ -280,6 +347,21 @@ function showAppStyleRulesDialog()
   end)
 
   pcall(function()
+    if app_rule_translate_spinner then
+      app_rule_translate_spinner.setAdapter(ArrayAdapter(service, android.R.layout.simple_spinner_item, translateModeLabels))
+      app_rule_translate_spinner.setSelection(0)
+      app_rule_translate_spinner.setOnItemSelectedListener({
+        onItemSelected = function(_, _, pos, _)
+          local tm = APP_TRANSLATE_MODES[pos + 1]
+          if tm then
+            pendingTranslateMode = tm.id
+          end
+        end,
+      })
+    end
+  end)
+
+  pcall(function()
     if app_rules_listview then
       app_rules_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, rows))
       if #rules > 0 then
@@ -301,7 +383,7 @@ function showAppStyleRulesDialog()
               padding = "16dp",
               {
                 TextView,
-                text = picked.packageName .. "\n" .. t("Style") .. ": " .. getTextStyleDisplayLabel(picked.styleId),
+                text = picked.packageName .. "\n" .. t("Style") .. ": " .. getTextStyleDisplayLabel(picked.styleId) .. "\n" .. t("Per-App Auto Translation") .. ": " .. getTranslateModeLabel(picked.translateMode),
                 layout_width = "fill",
                 layout_height = "wrap_content",
                 textColor = "#F8FAFC",
@@ -321,6 +403,15 @@ function showAppStyleRulesDialog()
                   service.speak(t("App style rule saved"))
                   showAppStyleRulesDialog()
                 end)
+              end),
+              btn(t("Cycle Translate Mode"), "#0284C7", function()
+                vibrate()
+                local cur = normalizeTranslateMode(picked.translateMode)
+                picked.translateMode = (cur == "keep" and "on") or (cur == "on" and "off") or "keep"
+                saveAppStyleRules(rules)
+                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
+                service.speak(getTranslateModeLabel(picked.translateMode))
+                showAppStyleRulesDialog()
               end),
               btn(t("Delete"), "#DC2626", function()
                 vibrate()

@@ -43,7 +43,7 @@ function showDevelopersDialog()
       },
       {
         TextView,
-        text = "Developer: Sandeep Ghimeere\nOrigin: Made in Nepal\nCopyright (c) 2027 Sandeep Ghimeere. All rights reserved.\nDefault AI Provider: Quick Dictate Pro",
+        text = t("Developer") .. ": Sandeep Ghimeere\n" .. t("Origin") .. ": " .. t("Made in Nepal") .. "\n" .. t("Copyright (c) 2027 Sandeep Ghimeere. All rights reserved.") .. "\n" .. t("Default AI Provider:") .. " Quick Dictate Pro",
         layout_width = "fill",
         layout_height = "wrap_content",
         textColor = "#F8FAFC",
@@ -53,7 +53,7 @@ function showDevelopersDialog()
       },
       {
         TextView,
-        text = "Telegram: @t3b91\nWhatsApp: +9779707832863\nEmail: sandeepghimire7000@gmail.com",
+        text = "Telegram: @t3b91\nWhatsApp: +9779707832863\n" .. t("Email") .. ": sandeepghimire7000@gmail.com",
         layout_width = "fill",
         layout_height = "wrap_content",
         textColor = "#CBD5E1",

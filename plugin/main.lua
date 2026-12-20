@@ -202,6 +202,9 @@ settings = {
   useCustomMode = prefs.getBoolean("use_custom_mode", false),
   provideContextForAI = prefs.getBoolean("provide_context_for_ai", false),
   announceTTS = prefs.getBoolean("announce_tts", true),
+  ttsSpeechRate = tonumber(prefs.getString("tts_speech_rate", "1.0")) or 1.0,
+  ttsPitch = tonumber(prefs.getString("tts_pitch", "1.0")) or 1.0,
+  includeApiKeysInBackup = prefs.getBoolean("include_api_keys_in_backup", true),
   useCustomAPI = prefs.getBoolean("use_custom_api", false),
   customBaseUrl = prefs.getString("custom_base_url", ""),
   customApiKey = prefs.getString("custom_api_key", prefs.getString("custom_gemini_api", "")),
@@ -365,6 +368,10 @@ function updateTTS()
       local loc = (country and country ~= "") and Locale(lang, country) or Locale(lang)
       ttsEngine.setLanguage(loc)
     end
+    pcall(function()
+      ttsEngine.setSpeechRate(tonumber(settings.ttsSpeechRate) or 1.0)
+      ttsEngine.setPitch(tonumber(settings.ttsPitch) or 1.0)
+    end)
   end
 end
 
@@ -374,8 +381,6 @@ local function initTTS()
       onInit = function(status)
         if status == TextToSpeech.SUCCESS then
           updateTTS()
-          ttsEngine.setSpeechRate(1.0)
-          ttsEngine.setPitch(1.0)
         end
       end,
     }))
@@ -1132,10 +1137,13 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
   end
 
   local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(opts.targetNode)) or ""
+  local effectiveTranslate = (type(resolveEffectiveTranslateEnabled) == "function" and resolveEffectiveTranslateEnabled(detectedPkg, settings.translateText))
+    or (settings.translateText == true)
+  local activeTargetLang = targetLang or (effectiveTranslate and settings.selectedTargetLanguage) or nil
   local activeStyleId = (opts.styleOverride and normalizeTextStyle(opts.styleOverride))
     or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
     or normalizeTextStyle(settings.selectedMode)
-  if wordCount == 1 and activeStyleId == "normal" and not settings.translateText then
+  if wordCount == 1 and activeStyleId == "normal" and not effectiveTranslate then
     local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
     if type(recordDictationHistory) == "function" then
       pcall(recordDictationHistory, rawOriginal, processed, activeStyleId, false)
@@ -1191,7 +1199,7 @@ if settings.useAIMode and isDeviceOffline() then
     local finalPrompt
     local isTranslated = false
 
-    if settings.translateText and targetLang then
+    if effectiveTranslate and activeTargetLang then
       isTranslated = true
       finalPrompt = ctxPrefix
         .. "Your task is to translate and refine the following text with excellent grammar and punctuation. "
@@ -1199,7 +1207,7 @@ if settings.useAIMode and isDeviceOffline() then
         .. styleInstruction
         .. depthInstruction
         .. noMarkdownRule
-        .. "Deliver the complete translation in " .. targetLang .. ".\n"
+        .. "Deliver the complete translation in " .. activeTargetLang .. ".\n"
         .. "properly maintain the dialect of the text in translation language, Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
         .. processed
     else
@@ -1327,11 +1335,17 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
       local matches = resultsBundle and resultsBundle.getParcelableArrayList and resultsBundle.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
       if matches and matches.size() > 0 then
         local recognized = tostring(matches.get(0) or "")
-        if type(onTextCallback) == "function" then
+        local normalizedCmd = trim(recognized):lower():gsub("[%.!%?]+$", "")
+        if allowContinuous and settings.useContinuousVoiceDictation and not onTextCallback and (normalizedCmd == "stop dictation" or normalizedCmd == "stop listening") then
+          service.speak(t("Continuous dictation stopped"))
+        elseif type(onTextCallback) == "function" then
           onTextCallback(recognized)
         else
+          local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(nil)) or ""
+          local effectiveTranslate = (type(resolveEffectiveTranslateEnabled) == "function" and resolveEffectiveTranslateEnabled(detectedPkg, settings.translateText))
+            or (settings.translateText == true)
           local tgtLang = nil
-          if settings.translateText then
+          if effectiveTranslate then
             if langName == settings.selectedLanguage then
               tgtLang = settings.selectedTargetLanguage
             elseif langName == settings.selectedTargetLanguage then
@@ -2679,6 +2693,12 @@ function showFeedbackUISettingsDialog()
   table.sort(langList, function(a, b)
     return string.lower(a) < string.lower(b)
   end)
+
+  local rateLabels = { t("Slow (0.75x)"), t("Normal (1.0x)"), t("Fast (1.25x)"), t("Very Fast (1.5x)"), t("Ultra Fast (1.8x)") }
+  local rateValues = { "0.75", "1.0", "1.25", "1.5", "1.8" }
+  local pitchLabels = { t("Low (0.8x)"), t("Normal (1.0x)"), t("High (1.2x)") }
+  local pitchValues = { "0.8", "1.0", "1.2" }
+
   local layout = {
     ScrollView,
     layout_width = "fill",
@@ -2691,6 +2711,38 @@ function showFeedbackUISettingsDialog()
       layout_height = "wrap_content",
       padding = "14dp",
       makeSwitchItem("announce_tts_switch", "Announce the text after inserting into the text box", settings.announceTTS),
+      {
+        TextView,
+        text = t("TTS Speech Speed"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "8dp",
+      },
+      {
+        Spinner,
+        id = "tts_rate_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#FFFFFF",
+      },
+      {
+        TextView,
+        text = t("TTS Voice Pitch"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "8dp",
+      },
+      {
+        Spinner,
+        id = "tts_pitch_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#FFFFFF",
+      },
       makeSwitchItem("vibrate_on_start_end_switch", "Vibrate on Start and End", settings.vibrateOnStartEnd),
       makeSwitchItem("play_sound_switch", "Play sound at the beginning and end of dictation", settings.playSound),
       makeSwitchItem("play_settings_sound_switch", "Play sound when opening settings", settings.playSettingsSound),
@@ -2721,6 +2773,44 @@ function showFeedbackUISettingsDialog()
   bindSettingSwitch(vibrate_on_start_end_switch, "vibrateOnStartEnd", "vibrate_on_start_end", "Vibration on start and end has been enabled", "Vibration on start and end has been disabled")
   bindSettingSwitch(play_sound_switch, "playSound", "play_sound", "Sound feedback has been enabled", "Sound feedback has been disabled")
   bindSettingSwitch(play_settings_sound_switch, "playSettingsSound", "play_settings_sound", "Settings opening sound has been enabled", "Settings opening sound has been disabled")
+
+  tts_rate_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, rateLabels)
+  local rIdx = 1
+  local curRate = string.format("%.2g", tonumber(settings.ttsSpeechRate) or 1.0)
+  for i, rv in ipairs(rateValues) do
+    if tonumber(rv) == tonumber(curRate) then
+      rIdx = i - 1
+      break
+    end
+  end
+  tts_rate_spinner.setSelection(rIdx)
+  tts_rate_spinner.setOnItemSelectedListener({
+    onItemSelected = function(_, _, pos, _)
+      local v = rateValues[pos + 1] or "1.0"
+      settings.ttsSpeechRate = tonumber(v) or 1.0
+      save("tts_speech_rate", v)
+      updateTTS()
+    end,
+  })
+
+  tts_pitch_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, pitchLabels)
+  local pIdx = 1
+  local curPitch = tonumber(settings.ttsPitch) or 1.0
+  for i, pv in ipairs(pitchValues) do
+    if tonumber(pv) == curPitch then
+      pIdx = i - 1
+      break
+    end
+  end
+  tts_pitch_spinner.setSelection(pIdx)
+  tts_pitch_spinner.setOnItemSelectedListener({
+    onItemSelected = function(_, _, pos, _)
+      local v = pitchValues[pos + 1] or "1.0"
+      settings.ttsPitch = tonumber(v) or 1.0
+      save("tts_pitch", v)
+      updateTTS()
+    end,
+  })
 
   ui_language_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, langList)
   for i, dispName in ipairs(langList) do
@@ -2880,8 +2970,10 @@ function showSettings()
     { label = t("Dictation History & Undo") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "history undo raw restyle log recent", open = function() showHistoryDialog() end },
     { label = t("Provide context for AI always") .. " -> " .. t("AI & Model Settings"), keys = "provide context ai prompt always", open = function() showAISettingsDialog() end },
     { label = t("Add Emojis to the result text") .. " -> " .. t("AI & Model Settings"), keys = "emoji suggest selective add emojis guard", open = function() showAISettingsDialog() end },
-    { label = t("Feedback, Sound & UI Settings"), keys = "feedback tts announce speak vibrate sound audio ui language", open = function() showFeedbackUISettingsDialog() end },
-    { label = t("Announce the text after inserting into the text box") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "tts announce speak insert", open = function() showFeedbackUISettingsDialog() end },
+    { label = t("Feedback, Sound & UI Settings"), keys = "feedback tts announce speak vibrate sound audio ui language rate speed pitch", open = function() showFeedbackUISettingsDialog() end },
+    { label = t("Announce the text after inserting into the text box") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "tts announce speak insert speed rate pitch", open = function() showFeedbackUISettingsDialog() end },
+    { label = t("TTS Speech Speed") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "tts speech speed rate slow fast voice", open = function() showFeedbackUISettingsDialog() end },
+    { label = t("TTS Voice Pitch") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "tts voice pitch low high tone", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Vibrate on Start and End") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "vibrate vibration start end haptic", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Play sound at the beginning and end of dictation") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "sound play audio dictation settings", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Select user interface language") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "ui user interface language app language english hindi nepali spanish arabic", open = function() showFeedbackUISettingsDialog() end },
@@ -2895,7 +2987,7 @@ function showSettings()
   }
 
   local searchSlotWidgets = {}
-  for i = 1, 10 do
+  for i = 1, 15 do
     searchSlotWidgets[i] = {
       Button,
       id = "search_res_" .. i,
@@ -3058,6 +3150,22 @@ function showSettings()
         searchSlotWidgets[8],
         searchSlotWidgets[9],
         searchSlotWidgets[10],
+        searchSlotWidgets[11],
+        searchSlotWidgets[12],
+        searchSlotWidgets[13],
+        searchSlotWidgets[14],
+        searchSlotWidgets[15],
+        {
+          TextView,
+          id = "search_more_results_text",
+          text = t("Showing first 15 matches. Type more to narrow results."),
+          layout_width = "fill",
+          layout_height = "wrap_content",
+          textColor = "#FBBF24",
+          textSize = 12,
+          padding = "6dp",
+          visibility = View.GONE,
+        },
         {
           TextView,
           id = "search_no_results_text",
@@ -3132,18 +3240,23 @@ function showSettings()
           return
         end
         local matches = {}
+        local hasMore = false
         for _, entry in ipairs(searchEntries) do
           local hay = (tostring(entry.label) .. " " .. tostring(entry.keys)):lower()
           if string.find(hay, q, 1, true) then
-            table.insert(matches, entry)
-            if #matches >= 10 then break end
+            if #matches < 15 then
+              table.insert(matches, entry)
+            else
+              hasMore = true
+              break
+            end
           end
         end
         pcall(function()
           if settings_search_clear_btn then settings_search_clear_btn.setVisibility(View.VISIBLE) end
           if settings_categories_box then settings_categories_box.setVisibility(View.GONE) end
           if settings_search_results_box then settings_search_results_box.setVisibility(View.VISIBLE) end
-          for i = 1, 10 do
+          for i = 1, 15 do
             local btnView = _G["search_res_" .. i]
             local m = matches[i]
             if btnView then
@@ -3160,6 +3273,9 @@ function showSettings()
                 btnView.setVisibility(View.GONE)
               end
             end
+          end
+          if search_more_results_text then
+            search_more_results_text.setVisibility(hasMore and View.VISIBLE or View.GONE)
           end
           if search_no_results_text then
             search_no_results_text.setVisibility((#matches == 0) and View.VISIBLE or View.GONE)
@@ -3298,6 +3414,15 @@ function backupSettings(isAutoPreUpdate)
   exportData.rewrite_depth = normalizeRewriteDepth(settings.rewriteDepth)
   exportData.spoken_commands = (settings.spokenCommands == true)
   exportData.speech_timeout_ms = tostring(tonumber(settings.speechTimeoutMs) or 0)
+  exportData.tts_speech_rate = tostring(tonumber(settings.ttsSpeechRate) or 1.0)
+  exportData.tts_pitch = tostring(tonumber(settings.ttsPitch) or 1.0)
+  if not isAutoPreUpdate and settings.includeApiKeysInBackup == false then
+    exportData.customApiKey = ""
+    exportData.customFallbackApiKey = ""
+    exportData.custom_api_key = ""
+    exportData.custom_fallback_api_key = ""
+    exportData._api_keys_omitted = true
+  end
 
   local payloadJson = cjson.encode(exportData)
   local fileName = isAutoPreUpdate and "Quick AI Dictation Pre-Update Backup.json" or "Quick AI Dictation Backup.json"
@@ -3350,11 +3475,15 @@ function restoreSettings()
   settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
   settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
   settings.speechTimeoutMs = tonumber(decoded.speechTimeoutMs or decoded.speech_timeout_ms or 0) or 0
+  settings.ttsSpeechRate = tonumber(decoded.ttsSpeechRate or decoded.tts_speech_rate or 1.0) or 1.0
+  settings.ttsPitch = tonumber(decoded.ttsPitch or decoded.tts_pitch or 1.0) or 1.0
   settings.customBaseUrl = decoded.customBaseUrl or decoded.custom_base_url or ""
-  settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
+  if decoded._api_keys_omitted ~= true then
+    settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
+    settings.customFallbackApiKey = decoded.customFallbackApiKey or decoded.custom_fallback_api_key or ""
+  end
   settings.customModel = decoded.customModel or decoded.custom_model or "gpt-4o-mini"
   settings.customFallbackBaseUrl = decoded.customFallbackBaseUrl or decoded.custom_fallback_base_url or ""
-  settings.customFallbackApiKey = decoded.customFallbackApiKey or decoded.custom_fallback_api_key or ""
   settings.customFallbackModel = decoded.customFallbackModel or decoded.custom_fallback_model or "gpt-4o-mini"
   settings.fallbackToDefaultAI = (pickBool("fallbackToDefaultAI", "fallback_to_default_ai", true) ~= false)
   settings.currentUILang = decoded.currentUILang or decoded.selected_ui_language or "English"
@@ -3403,6 +3532,8 @@ function restoreSettings()
   save("apply_style_in_chat", settings.applyStyleInChat)
   save("smart_emoji_guard", settings.smartEmojiGuard)
   save("speech_timeout_ms", tostring(settings.speechTimeoutMs))
+  save("tts_speech_rate", tostring(settings.ttsSpeechRate))
+  save("tts_pitch", tostring(settings.ttsPitch))
   save("use_continuous_voice_dictation", settings.useContinuousVoiceDictation)
   save("use_custom_mode", settings.useCustomMode)
   save("provide_context_for_ai", settings.provideContextForAI)
@@ -3462,6 +3593,9 @@ function reloadAllSettingsFromPreferences()
   settings.applyStyleInChat = prefs.getBoolean("apply_style_in_chat", false)
   settings.smartEmojiGuard = prefs.getBoolean("smart_emoji_guard", true)
   settings.speechTimeoutMs = tonumber(prefs.getString("speech_timeout_ms", "0")) or 0
+  settings.ttsSpeechRate = tonumber(prefs.getString("tts_speech_rate", "1.0")) or 1.0
+  settings.ttsPitch = tonumber(prefs.getString("tts_pitch", "1.0")) or 1.0
+  settings.includeApiKeysInBackup = prefs.getBoolean("include_api_keys_in_backup", true)
   settings.useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false)
   settings.useCustomMode = prefs.getBoolean("use_custom_mode", false)
   settings.provideContextForAI = prefs.getBoolean("provide_context_for_ai", false)
@@ -3482,8 +3616,12 @@ function reloadAllSettingsFromPreferences()
 end
 
 function clearAllSettings()
+  local keepVerCode = getPrefString("installed_version_code", "")
+  local keepVerName = getPrefString("installed_version_name", "")
   prefsEditor.clear()
   prefsEditor.apply()
+  if keepVerCode ~= "" then save("installed_version_code", keepVerCode) end
+  if keepVerName ~= "" then save("installed_version_name", keepVerName) end
   save("custom_action_menu_json", "")
   wordDict = {}
   recentLanguages = {}
@@ -3518,6 +3656,9 @@ function clearAllSettings()
     useCustomMode = false,
     provideContextForAI = false,
     announceTTS = true,
+    ttsSpeechRate = 1.0,
+    ttsPitch = 1.0,
+    includeApiKeysInBackup = true,
     useCustomAPI = false,
     customBaseUrl = "",
     customApiKey = "",
@@ -3553,6 +3694,7 @@ function showBackupRestoreDialog()
       textSize = 14,
       padding = "10dp",
     },
+    makeSwitchItem("include_api_keys_backup_switch", "Include Custom API Keys in Backup", settings.includeApiKeysInBackup ~= false),
     {
       LinearLayout,
       orientation = LinearLayout.HORIZONTAL,
@@ -3605,6 +3747,7 @@ function showBackupRestoreDialog()
       backupDlg.dismiss()
     end),
   })
+  bindSettingSwitch(include_api_keys_backup_switch, "includeApiKeysInBackup", "include_api_keys_in_backup", "API keys will be included in backup", "API keys will be excluded from backup")
 end
 
 function showAddWordDialog(editSrc, editRepl)

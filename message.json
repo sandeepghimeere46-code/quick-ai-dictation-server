@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.6",
-  "updated_at": "2026-12-20T12:38:13Z",
-  "message": "Quick AI Dictation v1.6 is now available!\n\nWhat's New:\n1. Smarter punctuation & formatting fix: keeps URLs, decimals, version numbers, and new lines intact.\n2. Safer Word Dictionary: whole-word matching prevents replacing inside unrelated words.\n3. Smoother continuous dictation (fixes Recognizer Busy errors) & automatic OTA file retry.\n4. Chat with AI Regenerate button + double-tap protection & full 17-language UI coverage (376 keys).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.7",
+  "updated_at": "2026-12-20T12:59:24Z",
+  "message": "Quick AI Dictation v1.7 is now available!\n\nWhat's New:\n1. Spoken 'stop dictation' / 'stop listening' command for hands-free Continuous Dictation exit.\n2. Adjustable TTS Speech Speed & Pitch in Feedback Settings + History Search box.\n3. Persistent Chat with AI history + 1-tap Quick Prompts (Summarize, Explain Simply, Translate).\n4. Per-App Auto-Translate override + Privacy switch to exclude API keys from shared backups.\n5. Expanded Search Settings (15 matches), full Developer screen localization & 405 keys across 17 languages.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }

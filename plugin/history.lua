@@ -121,14 +121,20 @@ function showHistoryDialog()
     historyDlg = nil
   end
   local items = loadDictationHistory()
-  local rows = {}
-  for idx, item in ipairs(items) do
+  local function buildHistoryRow(idx, item)
     local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "Normal")
     local preview = tostring(item.outputText or ""):gsub("[\r\n]+", " ")
     if #preview > 60 then
       preview = preview:sub(1, 60) .. "..."
     end
-    table.insert(rows, idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview)
+    return idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview
+  end
+
+  local rows = {}
+  local visibleItems = {}
+  for idx, item in ipairs(items) do
+    table.insert(rows, buildHistoryRow(idx, item))
+    table.insert(visibleItems, { index = idx, item = item })
   end
   if #rows == 0 then
     table.insert(rows, t("No dictation history yet"))
@@ -149,6 +155,19 @@ function showHistoryDialog()
       textColor = "#CBD5E1",
       textSize = 13,
       padding = "8dp",
+    },
+    {
+      EditText,
+      id = "history_search_box",
+      hint = t("Search history..."),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      backgroundColor = "#1E293B",
+      textColor = "#FFFFFF",
+      hintTextColor = "#94A3B8",
+      padding = "10dp",
+      textSize = 13,
+      singleLine = true,
     },
     {
       ListView,
@@ -229,9 +248,34 @@ function showHistoryDialog()
     if history_listview then
       history_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, rows))
       if #items > 0 then
+        if history_search_box then
+          history_search_box.addTextChangedListener({
+            onTextChanged = function(seqText)
+              local q = trim(tostring(seqText or "")):lower()
+              local fRows = {}
+              local fItems = {}
+              for idx, item in ipairs(items) do
+                local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "")
+                local hay = (tostring(item.outputText or "") .. " " .. tostring(item.rawText or "") .. " " .. sLabel .. " " .. tostring(item.timestamp or "")):lower()
+                if q == "" or hay:find(q, 1, true) then
+                  table.insert(fRows, buildHistoryRow(idx, item))
+                  table.insert(fItems, { index = idx, item = item })
+                end
+              end
+              if #fRows == 0 then
+                table.insert(fRows, t("No matching history found"))
+              end
+              visibleItems = fItems
+              history_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, fRows))
+            end,
+          })
+        end
         history_listview.setOnItemClickListener({
           onItemClick = function(_, _, pos, _)
-            local item = items[pos + 1]
+            local ref = visibleItems[pos + 1]
+            if not ref then return end
+            local origIndex = ref.index
+            local item = ref.item
             if not item then return end
             vibrate()
             if historyItemDlg then
@@ -298,7 +342,7 @@ function showHistoryDialog()
                 end),
                 btn(t("Delete"), "#DC2626", function()
                   vibrate()
-                  table.remove(items, pos + 1)
+                  table.remove(items, origIndex)
                   saveDictationHistoryList(items)
                   if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
                   service.speak(t("Entry deleted"))

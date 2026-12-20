@@ -34,12 +34,61 @@ function btn(label, bgColor, onClick2, weight)
   return tbl
 end
 
+local function getChatHistoryPaths()
+  return tostring(dataDir or "") .. "chat_history.json", tostring(pluginDir or "") .. "chat_history.json"
+end
+
+function loadChatHistoryFromDisk()
+  local primary, fallback = getChatHistoryPaths()
+  local f = io.open(primary, "r") or (fallback ~= primary and io.open(fallback, "r"))
+  if not f then
+    return {}, "", ""
+  end
+  local raw = f:read("*all") or ""
+  f:close()
+  if trim(raw) == "" then
+    return {}, "", ""
+  end
+  local ok, dec = pcall(cjson.decode, raw)
+  if not ok or type(dec) ~= "table" then
+    return {}, "", ""
+  end
+  local hist = (type(dec.messages) == "table" and dec.messages) or {}
+  local lastReply = tostring(dec.lastReply or "")
+  local lastUser = tostring(dec.lastUserPrompt or "")
+  return hist, lastReply, lastUser
+end
+
+function saveChatHistoryToDisk(hist, lastReply, lastUser)
+  local primary, fallback = getChatHistoryPaths()
+  if type(ensureDirExists) == "function" and dataDir then
+    ensureDirExists(dataDir)
+  end
+  local okEnc, encoded = pcall(cjson.encode, {
+    messages = hist or {},
+    lastReply = tostring(lastReply or ""),
+    lastUserPrompt = tostring(lastUser or ""),
+  })
+  if not okEnc or not encoded then return false end
+  local f = io.open(primary, "w") or (fallback ~= primary and io.open(fallback, "w"))
+  if not f then return false end
+  f:write(encoded)
+  f:close()
+  return true
+end
+
 chatHistory = {}
 lastChatReply = ""
 lastChatUserPrompt = ""
 isChatGenerating = false
+chatLoadedFromDisk = false
 
 function showChatDialog()
+  if not chatLoadedFromDisk then
+    chatHistory, lastChatReply, lastChatUserPrompt = loadChatHistoryFromDisk()
+    chatLoadedFromDisk = true
+  end
+
   local function formatModelHeader(modelLabel)
     local pName = settings.useCustomAPI and "Custom API" or "Quick Dictate Pro"
     local header = pName .. " | " .. tostring(modelLabel)
@@ -59,6 +108,23 @@ function showChatDialog()
       end
     end
     return table.concat(parts, "\n\n")
+  end
+
+  local function runQuickPrompt(prefixText, emptyFallbackPrompt)
+    if isChatGenerating then
+      speak(t("Generating Response, Please Wait"))
+      return
+    end
+    local typed = (message_input and trim(tostring(message_input.getText() or ""))) or ""
+    if typed ~= "" then
+      message_input.setText("")
+      sendSuggestedMessage(prefixText .. " " .. typed)
+    elseif trim(tostring(lastChatReply or "")) ~= "" then
+      sendSuggestedMessage(prefixText .. " " .. tostring(lastChatReply))
+    elseif message_input then
+      message_input.setText(emptyFallbackPrompt)
+      speak(t("Enter or dictate text, then tap Send"))
+    end
   end
 
   local tbl = { layout_width = "fill", layout_height = "fill", backgroundColor = "#0F172A" }
@@ -144,6 +210,7 @@ function showChatDialog()
     chatHistory = {}
     lastChatReply = ""
     lastChatUserPrompt = ""
+    saveChatHistoryToDisk({}, "", "")
     pcall(function()
       if user_message_view then
         user_message_view.setText("")
@@ -157,6 +224,23 @@ function showChatDialog()
       if action_buttons_layout_2 then action_buttons_layout_2.setVisibility(View.GONE) end
     end)
     speak(t("Chat cleared"))
+  end, 1)
+
+  local quickPromptRow = {
+    orientation = LinearLayout.HORIZONTAL,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+  }
+  quickPromptRow[1] = LinearLayout
+  quickPromptRow[2] = btn(t("Summarize"), "#0F766E", function()
+    runQuickPrompt("Summarize this clearly and concisely:", "Summarize: ")
+  end, 1)
+  quickPromptRow[3] = btn(t("Explain Simply"), "#0369A1", function()
+    runQuickPrompt("Explain this in very simple words:", "Explain simply: ")
+  end, 1)
+  quickPromptRow[4] = btn(t("Translate"), "#0284C7", function()
+    local tgt = tostring(settings.selectedTargetLanguage or "English")
+    runQuickPrompt("Translate this into " .. tgt .. ":", "Translate to " .. tgt .. ": ")
   end, 1)
 
   local v9 = {
@@ -244,8 +328,9 @@ function showChatDialog()
   }
   tbl2[5] = actionRow1
   tbl2[6] = actionRow2
-  tbl2[7] = v9
-  tbl2[8] = v10
+  tbl2[7] = quickPromptRow
+  tbl2[8] = v9
+  tbl2[9] = v10
   tbl[1] = ScrollView
   tbl[2] = tbl2
 
@@ -311,6 +396,7 @@ function showChatDialog()
             table.remove(chatHistory, 1)
           end
           lastChatReply = cleanReply
+          saveChatHistoryToDisk(chatHistory, lastChatReply, lastChatUserPrompt)
         end
         pcall(function()
           if active_model_view then
