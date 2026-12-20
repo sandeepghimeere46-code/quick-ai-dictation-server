@@ -629,6 +629,28 @@ function dispatchSingleCustomEndpoint(baseUrl, apiKey, modelName, promptText, on
     return
   end
 
+  if url:find("api%.anthropic%.com") or url:find("/v1/messages$") or url:find("/messages$") then
+    local targetUrl = url:gsub("/+$", "")
+    if not targetUrl:find("/messages$") then
+      if targetUrl:find("/v1$") then
+        targetUrl = targetUrl .. "/messages"
+      else
+        targetUrl = targetUrl .. "/v1/messages"
+      end
+    end
+    if key ~= "" then
+      headers["x-api-key"] = key
+    end
+    headers["anthropic-version"] = "2023-06-01"
+    local payload = cjson.encode({
+      model = requestedModel,
+      max_tokens = 4096,
+      messages = { { role = "user", content = promptText } },
+    })
+    Http.post(targetUrl, payload, headers, handleResponse)
+    return
+  end
+
   if url:find("workers%.dev/?$") and not url:find("/v1") then
     local payload = cjson.encode({ model = requestedModel, chat = promptText })
     if key ~= "" then headers["Authorization"] = "Bearer " .. key end
@@ -1084,20 +1106,28 @@ function applyWordDictionary(arg)
   return arg
 end
 
-local function applySpokenCommands(text)
+function applySpokenCommands(text)
   if not settings.spokenCommands or not text or text == "" then
     return text
   end
   local out = tostring(text)
   local rules = {
-    { "new paragraph", "\n\n" },
-    { "next paragraph", "\n\n" },
-    { "new line", "\n" },
-    { "next line", "\n" },
+    { pat = "exclamation point", repl = "!", isNewline = false },
+    { pat = "exclamation mark", repl = "!", isNewline = false },
+    { pat = "new paragraph", repl = "\n\n", isNewline = true },
+    { pat = "next paragraph", repl = "\n\n", isNewline = true },
+    { pat = "question mark", repl = "?", isNewline = false },
+    { pat = "full stop", repl = ".", isNewline = false },
+    { pat = "semicolon", repl = ";", isNewline = false },
+    { pat = "next line", repl = "\n", isNewline = true },
+    { pat = "new line", repl = "\n", isNewline = true },
+    { pat = "period", repl = ".", isNewline = false },
+    { pat = "comma", repl = ",", isNewline = false },
+    { pat = "colon", repl = ":", isNewline = false },
   }
   for _, rule in ipairs(rules) do
-    local pat = rule[1]
-    local repl = rule[2]
+    local pat = rule.pat
+    local repl = rule.repl
     local lowerOut = out:lower()
     local pos = 1
     while true do
@@ -1108,9 +1138,13 @@ local function applySpokenCommands(text)
       if beforeOk and afterOk then
         local left = out:sub(1, s - 1):gsub("[ \t]+$", "")
         local right = out:sub(e + 1):gsub("^[ \t]+", "")
-        out = left .. repl .. right
+        local mid = repl
+        if not rule.isNewline and right ~= "" and right:sub(1, 1):match("[%s%p]") == nil then
+          mid = repl .. " "
+        end
+        out = left .. mid .. right
         lowerOut = out:lower()
-        pos = #left + #repl + 1
+        pos = #left + #mid + 1
       else
         pos = e + 1
       end
@@ -3487,6 +3521,12 @@ function restoreSettings()
   settings.customFallbackModel = decoded.customFallbackModel or decoded.custom_fallback_model or "gpt-4o-mini"
   settings.fallbackToDefaultAI = (pickBool("fallbackToDefaultAI", "fallback_to_default_ai", true) ~= false)
   settings.currentUILang = decoded.currentUILang or decoded.selected_ui_language or "English"
+  local restoredOpenCfg = decoded.openingConfiguration or decoded.opening_configuration or "text_box_not_available"
+  if restoredOpenCfg ~= "text_box_not_available" and restoredOpenCfg ~= "text_box_available_double_tap" and restoredOpenCfg ~= "focus_not_on_text_box" then
+    restoredOpenCfg = "text_box_not_available"
+  end
+  settings.openingConfiguration = restoredOpenCfg
+  settings.includeApiKeysInBackup = (pickBool("includeApiKeysInBackup", "include_api_keys_in_backup", true) ~= false)
   settings.autoCopyWhenTextBoxUnavailable = pickBool("autoCopyWhenTextBoxUnavailable", "auto_copy_when_textbox_unavailable", false)
   settings.copyToClipboard = pickBool("copyToClipboard", "copy_to_clipboard", false)
   settings.useAIMode = pickBool("useAIMode", "use_ai_mode", true)
@@ -3548,6 +3588,8 @@ function restoreSettings()
   save("fallback_to_default_ai", settings.fallbackToDefaultAI)
   save("auto_check_updates", settings.autoCheckUpdates)
   save("selected_ui_language", settings.currentUILang)
+  save("opening_configuration", settings.openingConfiguration)
+  save("include_api_keys_in_backup", settings.includeApiKeysInBackup)
   save("play_settings_sound", settings.playSettingsSound)
   save("auto_copy_when_textbox_unavailable", settings.autoCopyWhenTextBoxUnavailable)
   if decoded.new_line_option then
@@ -3609,6 +3651,7 @@ function reloadAllSettingsFromPreferences()
   settings.customFallbackModel = prefs.getString("custom_fallback_model", "gpt-4o-mini")
   settings.fallbackToDefaultAI = prefs.getBoolean("fallback_to_default_ai", true)
   settings.currentUILang = prefs.getString("selected_ui_language", "English")
+  settings.openingConfiguration = prefs.getString("opening_configuration", "text_box_not_available")
   settings.playSettingsSound = prefs.getBoolean("play_settings_sound", true)
   settings.autoCopyWhenTextBoxUnavailable = prefs.getBoolean("auto_copy_when_textbox_unavailable", false)
   settings.customActionMenuJson = prefs.getString("custom_action_menu_json", "")
@@ -3629,6 +3672,15 @@ function clearAllSettings()
   if f then
     f:close()
   end
+  if type(saveDictationHistoryList) == "function" then
+    pcall(saveDictationHistoryList, {})
+  end
+  if type(saveChatHistoryToDisk) == "function" then
+    pcall(saveChatHistoryToDisk, {}, "", "")
+  end
+  if chatHistory ~= nil then chatHistory = {} end
+  if lastChatReply ~= nil then lastChatReply = "" end
+  if lastChatUserPrompt ~= nil then lastChatUserPrompt = "" end
   settings = {
     selectedLanguage = "English (United States)",
     selectedTargetLanguage = "English (United States)",
@@ -4086,7 +4138,7 @@ function dismissOpenDialogs()
   local dialogs = {
     subSettingsDlg, settingsMainDlg, actionPickerDlg, actionMenuDlg, updateDlg,
     textStyleDlg, customStyleDlg, customStyleItemDlg, presetsDlg, presetItemDlg, presetEditDlg,
-    appRulesDlg, appRuleItemDlg, historyDlg, historyItemDlg, historyClearConfirmDlg,
+    appRulesDlg, appRuleItemDlg, appRuleEditDlg, historyDlg, historyItemDlg, historyClearConfirmDlg,
     chatDlg, developersdlg, dialog,
     resetConfirmDlg, openingConfigDlg, customApiDlg, contextInputDlg,
     backupDlg, addWordDlg, wordDictDlg, wordActionDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,

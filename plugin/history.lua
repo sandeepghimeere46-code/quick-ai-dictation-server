@@ -340,6 +340,14 @@ function showHistoryDialog()
                   pcall(function() service.copy(item.outputText) end)
                   service.speak(t("Copied response to jieshuo clipboard."))
                 end),
+                btn(t("Save to Word Dictionary"), "#0D9488", function()
+                  vibrate()
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
+                  if type(showAddWordDialog) == "function" then
+                    showAddWordDialog(item.rawText, item.outputText)
+                  end
+                end),
                 btn(t("Delete"), "#DC2626", function()
                   vibrate()
                   table.remove(items, origIndex)

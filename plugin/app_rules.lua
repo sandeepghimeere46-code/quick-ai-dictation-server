@@ -16,6 +16,7 @@ APP_TRANSLATE_MODES = {
 lastDetectedPackage = lastDetectedPackage or ""
 appRulesDlg = nil
 appRuleItemDlg = nil
+appRuleEditDlg = nil
 
 local function normalizeTranslateMode(val)
   local v = trim(tostring(val or "keep")):lower()
@@ -403,6 +404,86 @@ function showAppStyleRulesDialog()
                   service.speak(t("App style rule saved"))
                   showAppStyleRulesDialog()
                 end)
+              end),
+              btn(t("Edit App Info"), "#2563EB", function()
+                vibrate()
+                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
+                if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
+                appRuleEditDlg = dlgCreate(t("Edit App Info"), {
+                  LinearLayout,
+                  orientation = LinearLayout.VERTICAL,
+                  layout_width = "fill",
+                  layout_height = "wrap_content",
+                  backgroundColor = "#0F172A",
+                  padding = "14dp",
+                  {
+                    TextView,
+                    text = t("App Label (Optional)"),
+                    layout_width = "fill",
+                    layout_height = "wrap_content",
+                    textColor = "#E2E8F0",
+                    textSize = 13,
+                    padding = "6dp",
+                  },
+                  {
+                    EditText,
+                    id = "edit_rule_app_label_input",
+                    text = tostring(picked.appName or ""),
+                    layout_width = "fill",
+                    layout_height = "wrap_content",
+                    backgroundColor = "#1E293B",
+                    textColor = "#FFFFFF",
+                    padding = "10dp",
+                    singleLine = true,
+                  },
+                  {
+                    TextView,
+                    text = t("Package Name (e.g., com.whatsapp)"),
+                    layout_width = "fill",
+                    layout_height = "wrap_content",
+                    textColor = "#E2E8F0",
+                    textSize = 13,
+                    padding = "6dp",
+                  },
+                  {
+                    EditText,
+                    id = "edit_rule_pkg_name_input",
+                    text = tostring(picked.packageName or ""),
+                    layout_width = "fill",
+                    layout_height = "wrap_content",
+                    backgroundColor = "#1E293B",
+                    textColor = "#FFFFFF",
+                    padding = "10dp",
+                    singleLine = true,
+                  },
+                  {
+                    LinearLayout,
+                    orientation = LinearLayout.HORIZONTAL,
+                    layout_width = "fill",
+                    layout_height = "wrap_content",
+                    layout_marginTop = "10dp",
+                    btn(t("Save"), "#16A34A", function()
+                      vibrate()
+                      local newPkg = trim(tostring(edit_rule_pkg_name_input.getText()))
+                      local newLbl = trim(tostring(edit_rule_app_label_input.getText()))
+                      if newPkg == "" then
+                        service.speak(t("Please enter a package name first"))
+                        return
+                      end
+                      if newLbl == "" then newLbl = newPkg end
+                      picked.packageName = newPkg
+                      picked.appName = newLbl
+                      saveAppStyleRules(rules)
+                      if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
+                      service.speak(t("App style rule saved"))
+                      showAppStyleRulesDialog()
+                    end, 1),
+                    btn(t("Back"), "#475569", function()
+                      vibrate()
+                      if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
+                    end, 1),
+                  },
+                })
               end),
               btn(t("Cycle Translate Mode"), "#0284C7", function()
                 vibrate()

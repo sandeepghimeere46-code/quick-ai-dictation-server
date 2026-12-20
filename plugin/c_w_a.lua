@@ -165,6 +165,14 @@ function showChatDialog()
       speak(t("Copied response to jieshuo clipboard."))
     end
   end, 1)
+  actionRow1[4] = btn(t("Speak Reply"), "#0D9488", function()
+    local latest = trim(tostring(lastChatReply or ""))
+    if latest ~= "" then
+      service.speak(latest)
+    else
+      speak(t("No reply to speak"))
+    end
+  end, 1)
 
   local actionRow2 = {
     id = "action_buttons_layout_2",
