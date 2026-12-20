@@ -84,6 +84,10 @@ local v37 = {
   vibrateOnStartEnd = tbl3.getBoolean("vibrate_on_start_end", true),
   translateText = tbl3.getBoolean("translate_text", false),
   selectedMode = tbl3.getString("selected_mode", "normal"),
+  customStylePrompt = tbl3.getString("custom_style_prompt", ""),
+  recentTextStyles = tbl3.getString("recent_text_styles", ""),
+  applyStyleInChat = tbl3.getBoolean("apply_style_in_chat", false),
+  smartEmojiGuard = tbl3.getBoolean("smart_emoji_guard", true),
   useContinuousVoiceDictation = tbl3.getBoolean("use_continuous_voice_dictation", false),
   useCustomMode = tbl3.getBoolean("use_custom_mode", false),
   provideContextForAI = tbl3.getBoolean("provide_context_for_ai", false),
@@ -994,7 +998,7 @@ local function v24(arg, arg2, arg3)
   for v47 in v44, text9, v45 do
     v43 = v43 + 1
   end
-  if v43 == 1 then
+  if v43 == 1 and normalizeTextStyle(settings.selectedMode) == "normal" then
     v44 = settings.translateText
     if not v44 then
       v44 = service.getEditText()
@@ -1041,9 +1045,14 @@ local function v24(arg, arg2, arg3)
   end
   if settings.useAIMode then
     acquireWakeLockSafe()
+    local activeStyleId = normalizeTextStyle(settings.selectedMode)
+    local shouldForceEmojis = settings.addEmoji
+    if shouldForceEmojis and (settings.smartEmojiGuard ~= false) and isEmojiSuppressedStyle(activeStyleId) then
+      shouldForceEmojis = false
+    end
     v44 = (arg2 ~= "") and ("The context of the text is: " .. arg2 .. "\n") or ""
-    v46 = settings.addEmoji and "Incorporate suitable emojis where they add value but must add.\n" or "Preserve any existing emojis but do not add new ones.\n"
-    v39 = (settings.selectedMode ~= "normal") and ("Reshape the text entirely in " .. settings.selectedMode .. " format.\n") or ""
+    v46 = shouldForceEmojis and "Incorporate suitable emojis where they add value.\n" or "Preserve any existing emojis in the input if appropriate, but do not add new decorative emojis.\n"
+    v39 = getTextStyleInstruction(activeStyleId)
     local noMarkdownRule = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
     if settings.translateText and arg3 then
       text10 = "Your task is to translate and refine the following text with excellent grammar and punctuation. "
@@ -1579,6 +1588,8 @@ local ACTION_MENU_DEFAULTS = {
   { id = "dictate_tgt", labelKey = "Start Voice Dictation With Target Language", defaultLabel = "Start Voice Dictation With Target Language", color = "#FF5722" },
   { id = "enhance_src", labelKey = "Enhance Text from text box in source language", defaultLabel = "Enhance Text from text box in source language", color = "#2196F3" },
   { id = "enhance_tgt", labelKey = "Enhance Text from text box in target language", defaultLabel = "Enhance Text from text box in target language", color = "#673AB7" },
+  { id = "text_style", labelKey = "Change Text Style", defaultLabel = "Change Text Style", color = "#0D9488" },
+  { id = "check_updates", labelKey = "Check for Updates & What's New", defaultLabel = "Check for Updates & What's New", color = "#0284C7" },
   { id = "settings", labelKey = "Settings", defaultLabel = "Settings", color = "#FF9800" },
   { id = "chat_ai", labelKey = "Chat with AI", defaultLabel = "Chat with AI", color = "#9C27B0" },
 }
@@ -1672,6 +1683,10 @@ local function runActionMenuItem(id)
     enhanceTextInSourceLanguage()
   elseif id == "enhance_tgt" then
     enhanceTextInTargetLanguage()
+  elseif id == "text_style" then
+    showTextStyleDialog()
+  elseif id == "check_updates" then
+    showUpdateAndWhatsNewDialog()
   elseif id == "settings" then
     if settings.playSettingsSound then
       PlaySound("S M.mp3")
@@ -2189,18 +2204,313 @@ function showLanguageSettingsDialog()
   end)
 end
 
+local TEXT_STYLE_CATALOG = {
+  { id = "normal", label = "Normal", prompt = "" },
+  { id = "academic", label = "Academic", suppressEmoji = true, prompt = "Rewrite the text in a rigorous, scholarly academic tone with precise terminology and clear structure." },
+  { id = "casual", label = "Casual", prompt = "Rewrite the text in a relaxed, natural, everyday conversational casual tone." },
+  { id = "concise", label = "Concise", prompt = "Rewrite the text to be brief, tight, and concise while preserving every essential point." },
+  { id = "creative", label = "Creative", prompt = "Rewrite the text with vivid, imaginative, and creative phrasing while keeping the core meaning." },
+  { id = "detailed", label = "Detailed", prompt = "Expand and elaborate on the text clearly with rich, thorough details and smooth transitions." },
+  { id = "direct", label = "Direct", prompt = "Rewrite the text in a blunt, clear, and direct manner without unnecessary filler or hedging." },
+  { id = "dramatic", label = "Dramatic", prompt = "Rewrite the text in an intense, expressive, and dramatic tone with impactful phrasing." },
+  { id = "elegant", label = "Elegant", prompt = "Rewrite the text with graceful, refined, and sophisticated vocabulary and rhythm." },
+  { id = "empathetic", label = "Empathetic", prompt = "Rewrite the text with a warm, understanding, and deeply empathetic tone." },
+  { id = "formal", label = "Formal", suppressEmoji = true, prompt = "Rewrite the text in a formal, dignified, and standard official register." },
+  { id = "friendly", label = "Friendly", prompt = "Rewrite the text in a warm, welcoming, and friendly approachable tone." },
+  { id = "humorous", label = "Humorous", prompt = "Rewrite the text with lighthearted wit and natural humor while keeping the message clear." },
+  { id = "inspirational", label = "Inspirational", prompt = "Rewrite the text with uplifting, motivating, and inspirational energy." },
+  { id = "objective", label = "Objective", suppressEmoji = true, prompt = "Rewrite the text in a neutral, fact-focused, unbiased, and objective manner." },
+  { id = "persuasive", label = "Persuasive", prompt = "Rewrite the text to be compelling, convincing, and persuasive." },
+  { id = "poetic", label = "Poetic", prompt = "Rewrite the text using lyrical, expressive, and poetic imagery and cadence." },
+  { id = "polish", label = "Polish", prompt = "Polish and refine grammar, spelling, punctuation, and clarity while faithfully preserving the speaker's original voice and meaning." },
+  { id = "polite", label = "Polite", prompt = "Rewrite the text in a courteous, respectful, and thoughtful polite tone." },
+  { id = "professional", label = "Professional", prompt = "Rewrite the text in a polished, clear, workplace-ready professional tone." },
+  { id = "sarcastic", label = "Sarcastic", prompt = "Rewrite the text with dry, witty sarcasm while keeping the underlying point recognizable." },
+  { id = "simplistic", label = "Simplistic", prompt = "Rewrite the text using very simple, plain, easy-to-understand everyday words and short sentences." },
+  { id = "Telegram channel posts, news, articles or something similar", label = "Telegram Posts, News & Articles", prompt = "Reshape the text cleanly for Telegram channel posts, news updates, or structured readable articles." },
+  { id = "custom", label = "Custom Style", prompt = "" },
+}
+
+local function findTextStyleEntry(modeStr)
+  local raw = trim(tostring(modeStr or ""))
+  local low = raw:lower()
+  for _, entry in ipairs(TEXT_STYLE_CATALOG) do
+    if entry.id:lower() == low or entry.label:lower() == low or t(entry.label):lower() == low then
+      return entry
+    end
+  end
+  return TEXT_STYLE_CATALOG[1]
+end
+
+function normalizeTextStyle(modeStr)
+  return findTextStyleEntry(modeStr).id
+end
+
+function getTextStyleDisplayLabel(modeStr)
+  local entry = findTextStyleEntry(modeStr)
+  return t(entry.label)
+end
+
+function isEmojiSuppressedStyle(modeStr)
+  local entry = findTextStyleEntry(modeStr)
+  return entry.suppressEmoji == true
+end
+
+function getTextStyleInstruction(modeStr)
+  local entry = findTextStyleEntry(modeStr)
+  if entry.id == "normal" then
+    return ""
+  end
+  if entry.id == "custom" then
+    local cp = trim(settings.customStylePrompt or "")
+    if cp ~= "" then
+      return "Follow this custom writing style instruction: " .. cp .. "\n"
+    end
+    return ""
+  end
+  if entry.prompt ~= "" then
+    return entry.prompt .. "\n"
+  end
+  return ""
+end
+
+local function recordRecentTextStyle(styleId)
+  if styleId == "normal" then return end
+  local list = { styleId }
+  local raw = tostring(settings.recentTextStyles or "")
+  for item in raw:gmatch("[^|]+") do
+    local tid = trim(item)
+    if tid ~= "" and tid ~= styleId and #list < 5 then
+      table.insert(list, tid)
+    end
+  end
+  settings.recentTextStyles = table.concat(list, "|")
+  save("recent_text_styles", settings.recentTextStyles)
+end
+
+local customStyleDlg = nil
+local textStyleDlg = nil
+
+function showCustomStyleEditorDialog(onSaved)
+  if customStyleDlg then
+    pcall(function() customStyleDlg.dismiss() end)
+    customStyleDlg = nil
+  end
+  local layout = {
+    LinearLayout,
+    orientation = LinearLayout.VERTICAL,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    padding = "16dp",
+    {
+      TextView,
+      text = t("Describe how AI should style your text:"),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textColor = "#E2E8F0",
+      textSize = 13,
+      padding = "8dp",
+    },
+    {
+      EditText,
+      id = "custom_style_prompt_input",
+      text = settings.customStylePrompt or "",
+      hint = t("e.g., Short energetic WhatsApp status message"),
+      layout_width = "fill",
+      layout_height = "110dp",
+      backgroundColor = "#1E293B",
+      textColor = "#FFFFFF",
+      hintTextColor = "#94A3B8",
+      padding = "10dp",
+      gravity = "top",
+    },
+    {
+      LinearLayout,
+      orientation = LinearLayout.HORIZONTAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      layout_marginTop = "12dp",
+      btn(t("Save"), "#16A34A", function()
+        vibrate()
+        local txt = trim(tostring(custom_style_prompt_input.getText()))
+        settings.customStylePrompt = txt
+        save("custom_style_prompt", txt)
+        if txt ~= "" then
+          settings.selectedMode = "custom"
+          save("selected_mode", "custom")
+        end
+        service.speak(t("Custom text style saved"))
+        if customStyleDlg then
+          pcall(function() customStyleDlg.dismiss() end)
+          customStyleDlg = nil
+        end
+        if onSaved then onSaved() end
+      end, 1),
+      btn(t("Back"), "#475569", function()
+        vibrate()
+        if customStyleDlg then
+          pcall(function() customStyleDlg.dismiss() end)
+          customStyleDlg = nil
+        end
+      end, 1),
+    },
+  }
+  customStyleDlg = dlgCreate(t("Custom Style"), layout)
+end
+
+function showTextStyleDialog(onPicked)
+  if textStyleDlg then
+    pcall(function() textStyleDlg.dismiss() end)
+    textStyleDlg = nil
+  end
+  local activeId = normalizeTextStyle(settings.selectedMode)
+  local orderedEntries = {}
+  local seen = {}
+
+  local function addEntry(e)
+    if e and not seen[e.id] then
+      seen[e.id] = true
+      table.insert(orderedEntries, e)
+    end
+  end
+
+  addEntry(findTextStyleEntry(activeId))
+  for tid in tostring(settings.recentTextStyles or ""):gmatch("[^|]+") do
+    addEntry(findTextStyleEntry(tid))
+  end
+
+  local alphaEntries = {}
+  for _, entry in ipairs(TEXT_STYLE_CATALOG) do
+    if not seen[entry.id] and entry.id ~= "custom" then
+      table.insert(alphaEntries, entry)
+    end
+  end
+  table.sort(alphaEntries, function(a, b)
+    return t(a.label):lower() < t(b.label):lower()
+  end)
+  for _, entry in ipairs(alphaEntries) do
+    addEntry(entry)
+  end
+  addEntry(findTextStyleEntry("custom"))
+
+  local function buildDisplayRow(entry)
+    local lbl = t(entry.label)
+    if entry.id == activeId then
+      return lbl .. " (" .. t("Selected") .. ")"
+    end
+    return lbl
+  end
+
+  local displayLabels = {}
+  for _, entry in ipairs(orderedEntries) do
+    table.insert(displayLabels, buildDisplayRow(entry))
+  end
+
+  textStyleDlg = dlgCreate(t("Select Text Style"), {
+    LinearLayout,
+    orientation = LinearLayout.VERTICAL,
+    layout_width = "fill",
+    layout_height = "fill",
+    padding = "12dp",
+    {
+      TextView,
+      id = "current_style_header",
+      text = t("Current Style:") .. " " .. getTextStyleDisplayLabel(activeId),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textSize = 14,
+      padding = "8dp",
+    },
+    {
+      EditText,
+      id = "style_search_box",
+      hint = t("Search styles..."),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textSize = 13,
+      singleLine = true,
+      padding = "10dp",
+    },
+    {
+      ListView,
+      id = "style_listview",
+      layout_width = "fill",
+      layout_height = "0dp",
+      layout_weight = 1,
+    },
+    {
+      LinearLayout,
+      orientation = LinearLayout.HORIZONTAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      btn(t("Custom Style Prompt"), "#7C3AED", function()
+        vibrate()
+        showCustomStyleEditorDialog(function()
+          if textStyleDlg then
+            pcall(function() textStyleDlg.dismiss() end)
+            textStyleDlg = nil
+          end
+          if onPicked then onPicked(getTextStyleDisplayLabel(settings.selectedMode)) end
+        end)
+      end, 1),
+      btn(t("Back"), "#475569", function()
+        vibrate()
+        if textStyleDlg then
+          pcall(function() textStyleDlg.dismiss() end)
+          textStyleDlg = nil
+        end
+      end, 1),
+    },
+  })
+
+  local visibleEntries = orderedEntries
+  style_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, displayLabels))
+  style_search_box.addTextChangedListener({
+    onTextChanged = function(seqText)
+      local q = trim(tostring(seqText or "")):lower()
+      local filteredEntries = {}
+      local filteredLabels = {}
+      for _, entry in ipairs(orderedEntries) do
+        local lbl = t(entry.label)
+        if q == "" or lbl:lower():find(q, 1, true) or entry.id:lower():find(q, 1, true) then
+          table.insert(filteredEntries, entry)
+          table.insert(filteredLabels, buildDisplayRow(entry))
+        end
+      end
+      visibleEntries = filteredEntries
+      style_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filteredLabels))
+    end,
+  })
+  style_listview.setOnItemClickListener({
+    onItemClick = function(_, _, position, _)
+      local chosen = visibleEntries[position + 1]
+      if chosen then
+        vibrate()
+        settings.selectedMode = chosen.id
+        save("selected_mode", chosen.id)
+        recordRecentTextStyle(chosen.id)
+        local chosenLabel = t(chosen.label)
+        service.speak(t("Text style set to") .. " " .. chosenLabel)
+        if textStyleDlg then
+          pcall(function() textStyleDlg.dismiss() end)
+          textStyleDlg = nil
+        end
+        if chosen.id == "custom" and trim(settings.customStylePrompt or "") == "" then
+          showCustomStyleEditorDialog(function()
+            if onPicked then onPicked(getTextStyleDisplayLabel(settings.selectedMode)) end
+          end)
+        elseif onPicked then
+          onPicked(chosenLabel)
+        end
+      end
+    end,
+  })
+end
+
 function showAISettingsDialog()
   local modelList = getAIModelOptions()
-  local modeValues = {
-    "normal",
-    "professional",
-    "Telegram channel posts, news, articles or something similar",
-  }
-  local modeLabels = {
-    t("normal"),
-    t("professional"),
-    t("Telegram channel posts, news, articles or something similar"),
-  }
+  settings.selectedMode = normalizeTextStyle(settings.selectedMode)
   local layout = {
     ScrollView,
     layout_width = "fill",
@@ -2296,24 +2606,30 @@ function showAISettingsDialog()
         end,
       },
       {
-        TextView,
-        text = t("Selected mode for text style."),
-        layout_width = "wrap_content",
-        layout_height = "wrap_content",
-        textColor = "#E2E8F0",
-        textSize = 13,
-        padding = "10dp",
-      },
-      {
-        Spinner,
-        id = "mode_spinner",
+        Button,
+        id = "select_text_style_button",
+        text = t("Text Style") .. ": " .. getTextStyleDisplayLabel(settings.selectedMode),
         layout_width = "fill",
         layout_height = "wrap_content",
-        adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, modeLabels),
-        backgroundColor = "#FFFFFF",
+        backgroundColor = "#0D9488",
+        textColor = "#FFFFFF",
+        padding = "12dp",
+        allCaps = false,
+        onClick = function()
+          vibrate()
+          showTextStyleDialog(function(newLabel)
+            pcall(function()
+              if select_text_style_button then
+                select_text_style_button.setText(t("Text Style") .. ": " .. tostring(newLabel))
+              end
+            end)
+          end)
+        end,
       },
+      makeSwitchItem("apply_style_in_chat_switch", "Apply selected text style in Chat with AI", settings.applyStyleInChat == true, settings.useAIMode),
       makeSwitchItem("provide_context_switch", "Provide context for AI always", settings.provideContextForAI, settings.useAIMode),
       makeSwitchItem("add_emoji_switch", "Add Emojis to the result text", settings.addEmoji, settings.useAIMode),
+      makeSwitchItem("smart_emoji_guard_switch", "Skip forced emojis in Formal, Academic & Objective styles", settings.smartEmojiGuard ~= false, settings.useAIMode and settings.addEmoji),
       makeSwitchItem("selective_emoji_switch", "Suggest related emojis from the text before inserting into the text box", settings.selectiveEmojiMode, settings.useAIMode and settings.addEmoji),
       btn(t("Back"), "#475569", function()
         vibrate()
@@ -2340,18 +2656,6 @@ function showAISettingsDialog()
       end
     end,
   })
-  for i, mv in ipairs(modeValues) do
-    if mv == settings.selectedMode or modeLabels[i] == settings.selectedMode then
-      mode_spinner.setSelection(i - 1)
-      break
-    end
-  end
-  mode_spinner.setOnItemSelectedListener({
-    onItemSelected = function(_, _, pos, _)
-      settings.selectedMode = modeValues[pos + 1]
-      save("selected_mode", settings.selectedMode)
-    end,
-  })
   local function updateProviderVis(customOn)
     local defVis = customOn and View.GONE or View.VISIBLE
     local cusVis = customOn and View.VISIBLE or View.GONE
@@ -2370,16 +2674,27 @@ function showAISettingsDialog()
   bindSettingSwitch(use_ai_switch, "useAIMode", "use_ai_mode", "AI mode has been enabled", "AI mode has been disabled", function(arg)
     add_emoji_switch.setEnabled(arg)
     provide_context_switch.setEnabled(arg)
+    if apply_style_in_chat_switch then
+      apply_style_in_chat_switch.setEnabled(arg)
+    end
+    if smart_emoji_guard_switch then
+      smart_emoji_guard_switch.setEnabled(arg and settings.addEmoji)
+    end
     if selective_emoji_switch then
       selective_emoji_switch.setEnabled(arg and settings.addEmoji)
     end
   end)
+  bindSettingSwitch(apply_style_in_chat_switch, "applyStyleInChat", "apply_style_in_chat", "Text style will be applied in Chat", "Text style disabled in Chat")
   bindSettingSwitch(provide_context_switch, "provideContextForAI", "provide_context_for_ai", "Context for AI has been enabled", "Context for AI has been disabled")
   bindSettingSwitch(add_emoji_switch, "addEmoji", "add_emoji", "Emoji mode has been enabled", "Emoji mode has been disabled", function(arg)
     if selective_emoji_switch then
       selective_emoji_switch.setEnabled(settings.useAIMode and arg)
     end
+    if smart_emoji_guard_switch then
+      smart_emoji_guard_switch.setEnabled(settings.useAIMode and arg)
+    end
   end)
+  bindSettingSwitch(smart_emoji_guard_switch, "smartEmojiGuard", "smart_emoji_guard", "Formal emoji protection enabled", "Formal emoji protection disabled")
   bindSettingSwitch(selective_emoji_switch, "selectiveEmojiMode", "selective_emoji_mode", "Emoji suggestion dialog will now appear before text insertion", "Emoji suggestion dialog has been disabled")
 end
 
@@ -2459,8 +2774,8 @@ function showFeedbackUISettingsDialog()
   })
 end
 
-local PLUGIN_VERSION_CODE = 3
-local PLUGIN_VERSION_NAME = "1.2"
+local PLUGIN_VERSION_CODE = 4
+local PLUGIN_VERSION_NAME = "1.3"
 local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 local updateDlg = nil
 
@@ -2925,7 +3240,9 @@ function showSettings()
     { label = t("Use AI mode") .. " -> " .. t("AI & Model Settings"), keys = "use ai mode enable disable", open = function() showAISettingsDialog() end },
     { label = t("Selected AI model:") .. " -> " .. t("AI & Model Settings"), keys = "model quick dictate pro fast smart auto", open = function() showAISettingsDialog() end },
     { label = t("Custom API Configuration"), keys = "custom api key base url model fallback secondary test", open = function() showCustomAPIDialog() end },
-    { label = t("Selected mode for text style.") .. " -> " .. t("AI & Model Settings"), keys = "text style mode normal professional telegram posts news", open = function() showAISettingsDialog() end },
+    { label = t("Selected mode for text style.") .. " -> " .. t("AI & Model Settings"), keys = "text style mode normal professional friendly formal casual concise detailed persuasive creative academic polite poetic humorous sarcastic objective empathetic direct elegant simplistic inspirational dramatic polish telegram custom", open = function() showTextStyleDialog() end },
+    { label = t("Apply selected text style in Chat with AI") .. " -> " .. t("AI & Model Settings"), keys = "chat style apply text style", open = function() showAISettingsDialog() end },
+    { label = t("Custom Style") .. " -> " .. t("AI & Model Settings"), keys = "custom text style prompt", open = function() showCustomStyleEditorDialog() end },
     { label = t("Provide context for AI always") .. " -> " .. t("AI & Model Settings"), keys = "provide context ai prompt always", open = function() showAISettingsDialog() end },
     { label = t("Add Emojis to the result text") .. " -> " .. t("AI & Model Settings"), keys = "emoji suggest selective add emojis", open = function() showAISettingsDialog() end },
     { label = t("Feedback, Sound & UI Settings"), keys = "feedback tts announce speak vibrate sound audio ui language", open = function() showFeedbackUISettingsDialog() end },
@@ -3657,7 +3974,19 @@ function restoreSettings()
   save("play_sound", settings.playSound)
   save("vibrate_on_start_end", settings.vibrateOnStartEnd)
   save("translate_text", settings.translateText)
-  save("selected_mode", settings.selectedMode)
+  save("selected_mode", normalizeTextStyle(settings.selectedMode))
+  save("custom_style_prompt", text7.customStylePrompt or text7.custom_style_prompt or settings.customStylePrompt or "")
+  save("recent_text_styles", text7.recentTextStyles or text7.recent_text_styles or settings.recentTextStyles or "")
+  if text7.applyStyleInChat ~= nil then
+    save("apply_style_in_chat", text7.applyStyleInChat == true)
+  elseif text7.apply_style_in_chat ~= nil then
+    save("apply_style_in_chat", text7.apply_style_in_chat == true)
+  end
+  if text7.smartEmojiGuard ~= nil then
+    save("smart_emoji_guard", text7.smartEmojiGuard ~= false)
+  elseif text7.smart_emoji_guard ~= nil then
+    save("smart_emoji_guard", text7.smart_emoji_guard ~= false)
+  end
   save("use_continuous_voice_dictation", settings.useContinuousVoiceDictation)
   save("use_custom_mode", settings.useCustomMode)
   save("provide_context_for_ai", settings.provideContextForAI)
@@ -3721,7 +4050,11 @@ function reloadAllSettingsFromPreferences()
   v40 = settings
   v40.translateText = tbl3.getBoolean("translate_text", false)
   v40 = settings
-  v40.selectedMode = tbl3.getString("selected_mode", "normal")
+  v40.selectedMode = normalizeTextStyle(tbl3.getString("selected_mode", "normal"))
+  v40.customStylePrompt = tbl3.getString("custom_style_prompt", "")
+  v40.recentTextStyles = tbl3.getString("recent_text_styles", "")
+  v40.applyStyleInChat = tbl3.getBoolean("apply_style_in_chat", false)
+  v40.smartEmojiGuard = tbl3.getBoolean("smart_emoji_guard", true)
   v40 = settings
   v40.useContinuousVoiceDictation = tbl3.getBoolean("use_continuous_voice_dictation", false)
   v40 = settings
@@ -3775,6 +4108,10 @@ function clearAllSettings()
     vibrateOnStartEnd = true,
     translateText = false,
     selectedMode = "normal",
+    customStylePrompt = "",
+    recentTextStyles = "",
+    applyStyleInChat = false,
+    smartEmojiGuard = true,
     useContinuousVoiceDictation = false,
     useCustomMode = false,
     provideContextForAI = false,
@@ -4117,7 +4454,7 @@ function showConfirmationDialog()
 end
 
 function dismissOpenDialogs()
-  for _, d in ipairs({ tbl2, tbl, val, actionMenuDlg, updateDlg, v4, v6, v8, v9, v10, v11 }) do
+  for _, d in ipairs({ tbl2, tbl, val, actionMenuDlg, updateDlg, textStyleDlg, customStyleDlg, v4, v6, v8, v9, v10, v11 }) do
     pcall(function() if d then d.dismiss() end end)
   end
 end

@@ -179,7 +179,14 @@ function showChatDialog()
           user_message_view.setVisibility(View.VISIBLE)
         end
       end)
-      local promptWithRule = "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n" .. arg
+      local styleHint = ""
+      if settings.applyStyleInChat and type(getTextStyleInstruction) == "function" then
+        local ins = getTextStyleInstruction(settings.selectedMode)
+        if ins and ins ~= "" then
+          styleHint = ins
+        end
+      end
+      local promptWithRule = styleHint .. "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n" .. arg
       requestUnifiedAI(promptWithRule, function(replyText, replyingModel)
         local activeReplyModel = (replyingModel and trim(tostring(replyingModel)) ~= "") and trim(tostring(replyingModel)) or configuredModel
         local cleanReply = decodeResponse(replyText) or ""

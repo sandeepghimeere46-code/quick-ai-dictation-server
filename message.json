@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.2",
-  "updated_at": "2026-12-20T11:10:43Z",
-  "message": "Quick AI Dictation v1.2 is now live!\n\nHighlights:\n1. Added Nepali UI language and completed translations across all 17 UI languages.\n2. Alphabetical A-Z ordering for UI and speech languages.\n3. Added one-tap Restart Plugin button after successful updates.\n4. Quick Dictate Pro multi-endpoint AI failover and Custom API fallback.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.3",
+  "updated_at": "2026-12-20T11:26:58Z",
+  "message": "Quick AI Dictation v1.3 is now available!\n\nWhat's New:\n1. 21 new AI text styles plus Custom Style with searchable A-Z picker.\n2. Added Check for Updates & Change Text Style directly inside Customize Action Menu.\n3. Added Smart Emoji Guard for Formal, Academic & Objective writing plus Chat style option.\n4. Nepali UI and all 17 languages complete.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }
