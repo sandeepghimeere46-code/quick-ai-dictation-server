@@ -172,6 +172,10 @@ settings = {
   recentTextStyles = prefs.getString("recent_text_styles", ""),
   applyStyleInChat = prefs.getBoolean("apply_style_in_chat", false),
   smartEmojiGuard = prefs.getBoolean("smart_emoji_guard", true),
+  enableAppStyleRules = prefs.getBoolean("enable_app_style_rules", false),
+  appStyleRulesJson = prefs.getString("app_style_rules_json", ""),
+  rewriteDepth = prefs.getString("rewrite_depth", "balanced"),
+  spokenCommands = prefs.getBoolean("spoken_commands", false),
   speechTimeoutMs = tonumber(prefs.getString("speech_timeout_ms", "0")) or 0,
   useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false),
   useCustomMode = prefs.getBoolean("use_custom_mode", false),
@@ -221,6 +225,7 @@ local addWordDlg = nil
 local wordDictDlg = nil
 local clearWordsConfirmDlg = nil
 local deleteWordConfirmDlg = nil
+local wordActionDlg = nil
 local emojiDlg = nil
 local actionMenuDlg = nil
 
@@ -273,10 +278,12 @@ dofile(pluginDir .. "c_w_a.lua")
 dofile(pluginDir .. "l_l.lua")
 dofile(pluginDir .. "devs.lua")
 dofile(pluginDir .. "text_styles.lua")
+dofile(pluginDir .. "app_rules.lua")
 dofile(pluginDir .. "history.lua")
 dofile(pluginDir .. "updater.lua")
 
 settings.selectedMode = normalizeTextStyle(settings.selectedMode)
+settings.rewriteDepth = normalizeRewriteDepth(settings.rewriteDepth)
 
 function initWakeLock()
   pcall(function()
@@ -1038,6 +1045,41 @@ local function applyWordDictionary(arg)
   return arg
 end
 
+local function applySpokenCommands(text)
+  if not settings.spokenCommands or not text or text == "" then
+    return text
+  end
+  local out = tostring(text)
+  local rules = {
+    { "new paragraph", "\n\n" },
+    { "next paragraph", "\n\n" },
+    { "new line", "\n" },
+    { "next line", "\n" },
+  }
+  for _, rule in ipairs(rules) do
+    local pat = rule[1]
+    local repl = rule[2]
+    local lowerOut = out:lower()
+    local pos = 1
+    while true do
+      local s, e = lowerOut:find(pat, pos, true)
+      if not s then break end
+      local beforeOk = (s == 1) or (out:sub(s - 1, s - 1):match("[%s%p]") ~= nil)
+      local afterOk = (e == #out) or (out:sub(e + 1, e + 1):match("[%s%p]") ~= nil)
+      if beforeOk and afterOk then
+        local left = out:sub(1, s - 1):gsub("[ \t]+$", "")
+        local right = out:sub(e + 1):gsub("^[ \t]+", "")
+        out = left .. repl .. right
+        lowerOut = out:lower()
+        pos = #left + #repl + 1
+      else
+        pos = e + 1
+      end
+    end
+  end
+  return out
+end
+
 function processTextWithAI(inputText, contextText, targetLang, opts)
   opts = opts or {}
   if not inputText or inputText == "" then
@@ -1045,7 +1087,8 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
     return
   end
   local rawOriginal = opts.rawOriginal or inputText
-  local processed = inputText:gsub("^%l", string.upper)
+  local processed = applySpokenCommands(inputText)
+  processed = processed:gsub("^%l", string.upper)
   processed = fixPunct(processed)
   processed = applyWordDictionary(processed)
 
@@ -1054,7 +1097,8 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
     wordCount = wordCount + 1
   end
 
-  local activeStyleId = normalizeTextStyle(settings.selectedMode)
+  local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(opts.targetNode)) or ""
+  local activeStyleId = (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg)) or normalizeTextStyle(settings.selectedMode)
   if wordCount == 1 and activeStyleId == "normal" and not settings.translateText then
     local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
     if type(recordDictationHistory) == "function" then
@@ -1106,6 +1150,7 @@ if settings.useAIMode and isDeviceOffline() then
     local ctxPrefix = (contextText and contextText ~= "") and ("The context of the text is: " .. contextText .. "\n") or ""
     local emojiRule = shouldForceEmojis and "Incorporate suitable emojis where they add value.\n" or "Preserve any existing emojis in the input if appropriate, but do not add new decorative emojis.\n"
     local styleInstruction = getTextStyleInstruction(activeStyleId)
+    local depthInstruction = (type(getRewriteDepthInstruction) == "function" and getRewriteDepthInstruction(settings.rewriteDepth)) or ""
     local noMarkdownRule = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
     local finalPrompt
     local isTranslated = false
@@ -1116,6 +1161,7 @@ if settings.useAIMode and isDeviceOffline() then
         .. "Your task is to translate and refine the following text with excellent grammar and punctuation. "
         .. emojiRule
         .. styleInstruction
+        .. depthInstruction
         .. noMarkdownRule
         .. "Deliver the complete translation in " .. targetLang .. ".\n"
         .. "properly maintain the dialect of the text in translation language, Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
@@ -1125,6 +1171,7 @@ if settings.useAIMode and isDeviceOffline() then
         .. "Your task is to polish and enhance the following text with excellent grammar and punctuation. Present the refined text in the same language as the input text. "
         .. emojiRule
         .. styleInstruction
+        .. depthInstruction
         .. noMarkdownRule
         .. "Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
         .. processed
@@ -1688,6 +1735,7 @@ local ACTION_MENU_DEFAULTS = {
   { id = "enhance_src", labelKey = "Enhance Text from text box in source language", defaultLabel = "Enhance Text from text box in source language", color = "#2196F3" },
   { id = "enhance_tgt", labelKey = "Enhance Text from text box in target language", defaultLabel = "Enhance Text from text box in target language", color = "#673AB7" },
   { id = "text_style", labelKey = "Change Text Style", defaultLabel = "Change Text Style", color = "#0D9488" },
+  { id = "app_rules", labelKey = "App Auto Style Rules", defaultLabel = "App Auto Style Rules", color = "#0F766E" },
   { id = "presets", labelKey = "Quick Presets", defaultLabel = "Quick Presets", color = "#7C3AED" },
   { id = "history", labelKey = "Dictation History & Undo", defaultLabel = "Dictation History & Undo", color = "#B45309" },
   { id = "check_updates", labelKey = "Check for Updates & What's New", defaultLabel = "Check for Updates & What's New", color = "#0284C7" },
@@ -1786,6 +1834,8 @@ local function runActionMenuItem(id)
     enhanceTextInTargetLanguage()
   elseif id == "text_style" then
     showTextStyleDialog()
+  elseif id == "app_rules" then
+    showAppStyleRulesDialog()
   elseif id == "presets" then
     showPresetsDialog()
   elseif id == "history" then
@@ -2169,6 +2219,7 @@ function showGeneralSettingsDialog()
       padding = "14dp",
       makeSwitchItem("use_continuous_voice_dictation_switch", "Continuous voice dictation", settings.useContinuousVoiceDictation),
       makeSwitchItem("use_custom_mode_switch", "Show actions menu instead of starting dictation", settings.useCustomMode),
+      makeSwitchItem("spoken_commands_switch", "Convert spoken formatting commands (new line, new paragraph)", settings.spokenCommands == true),
       {
         TextView,
         text = t("What do you want to add in the last of the text"),
@@ -2222,6 +2273,7 @@ function showGeneralSettingsDialog()
   subSettingsDlg = dlgCreate(t("General Settings"), layout)
   bindSettingSwitch(use_continuous_voice_dictation_switch, "useContinuousVoiceDictation", "use_continuous_voice_dictation", "Continuous voice dictation has been enabled", "Continuous voice dictation has been disabled")
   bindSettingSwitch(use_custom_mode_switch, "useCustomMode", "use_custom_mode", "Custom mode has been enabled", "Custom mode has been disabled")
+  bindSettingSwitch(spoken_commands_switch, "spokenCommands", "spoken_commands", "Spoken formatting commands enabled", "Spoken formatting commands disabled")
   bindSettingSwitch(copy_to_clipboard_switch, "copyToClipboard", "copy_to_clipboard", "Results will be copied to clipboard", "Results will not be copied to clipboard", function(arg)
     if arg and settings.autoCopyWhenTextBoxUnavailable then
       settings.autoCopyWhenTextBoxUnavailable = false
@@ -2438,6 +2490,38 @@ function showAISettingsDialog()
           end)
         end,
       },
+      {
+        Button,
+        id = "app_style_rules_button",
+        text = t("App Auto Style Rules"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#0F766E",
+        textColor = "#FFFFFF",
+        padding = "12dp",
+        allCaps = false,
+        enabled = settings.useAIMode,
+        onClick = function()
+          vibrate()
+          showAppStyleRulesDialog()
+        end,
+      },
+      {
+        TextView,
+        text = t("Rewrite Depth & Length"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "10dp",
+      },
+      {
+        Spinner,
+        id = "rewrite_depth_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#FFFFFF",
+      },
       makeSwitchItem("apply_style_in_chat_switch", "Apply selected text style in Chat with AI", settings.applyStyleInChat == true, settings.useAIMode),
       makeSwitchItem("provide_context_switch", "Provide context for AI always", settings.provideContextForAI, settings.useAIMode),
       makeSwitchItem("add_emoji_switch", "Add Emojis to the result text", settings.addEmoji, settings.useAIMode),
@@ -2480,6 +2564,28 @@ function showAISettingsDialog()
   end
   updateProviderVis(settings.useCustomAPI)
 
+  local depthLabels = {}
+  local selectedDepthIdx = 0
+  local curDepth = normalizeRewriteDepth(settings.rewriteDepth)
+  for i, opt in ipairs(REWRITE_DEPTH_OPTIONS) do
+    table.insert(depthLabels, t(opt.label))
+    if opt.id == curDepth then
+      selectedDepthIdx = i - 1
+    end
+  end
+  rewrite_depth_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, depthLabels)
+  rewrite_depth_spinner.setSelection(selectedDepthIdx)
+  rewrite_depth_spinner.setEnabled(settings.useAIMode)
+  rewrite_depth_spinner.setOnItemSelectedListener({
+    onItemSelected = function(_, _, pos, _)
+      local picked = REWRITE_DEPTH_OPTIONS[pos + 1]
+      if picked then
+        settings.rewriteDepth = picked.id
+        save("rewrite_depth", picked.id)
+      end
+    end,
+  })
+
   bindSettingSwitch(use_custom_api_switch, "useCustomAPI", "use_custom_api", "Custom API mode has been enabled", "Quick Dictate Pro default mode has been enabled", function(arg)
     updateProviderVis(arg)
   end)
@@ -2488,6 +2594,12 @@ function showAISettingsDialog()
     provide_context_switch.setEnabled(arg)
     if select_text_style_button then
       select_text_style_button.setEnabled(arg)
+    end
+    if app_style_rules_button then
+      app_style_rules_button.setEnabled(arg)
+    end
+    if rewrite_depth_spinner then
+      rewrite_depth_spinner.setEnabled(arg)
     end
     if apply_style_in_chat_switch then
       apply_style_in_chat_switch.setEnabled(arg)
@@ -2714,8 +2826,11 @@ function showSettings()
     { label = t("Custom API Configuration"), keys = "custom api key base url model fallback secondary test", open = function() showCustomAPIDialog() end },
     { label = t("Selected mode for text style.") .. " -> " .. t("AI & Model Settings"), keys = "text style mode normal professional friendly formal casual concise detailed persuasive creative academic polite poetic humorous sarcastic objective empathetic direct elegant simplistic inspirational dramatic polish telegram custom", open = function() showTextStyleDialog() end },
     { label = t("Apply selected text style in Chat with AI") .. " -> " .. t("AI & Model Settings"), keys = "chat style apply text style", open = function() showAISettingsDialog() end },
-    { label = t("Custom Style") .. " -> " .. t("AI & Model Settings"), keys = "custom text style prompt library", open = function() showCustomStyleEditorDialog() end },
-    { label = t("Quick Presets") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "preset profile bundle save switch", open = function() showPresetsDialog() end },
+    { label = t("Custom Style") .. " -> " .. t("AI & Model Settings"), keys = "custom text style prompt library edit", open = function() showCustomStyleEditorDialog() end },
+    { label = t("App Auto Style Rules") .. " -> " .. t("AI & Model Settings"), keys = "app auto style rules package whatsapp telegram gmail per app", open = function() showAppStyleRulesDialog() end },
+    { label = t("Rewrite Depth & Length") .. " -> " .. t("AI & Model Settings"), keys = "rewrite depth length minimal grammar shorter detailed expand", open = function() showAISettingsDialog() end },
+    { label = t("Convert spoken formatting commands (new line, new paragraph)") .. " -> " .. t("General Settings"), keys = "spoken commands new line paragraph voice formatting", open = function() showGeneralSettingsDialog() end },
+    { label = t("Quick Presets") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "preset profile bundle save switch edit", open = function() showPresetsDialog() end },
     { label = t("Dictation History & Undo") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "history undo raw restyle log recent", open = function() showHistoryDialog() end },
     { label = t("Provide context for AI always") .. " -> " .. t("AI & Model Settings"), keys = "provide context ai prompt always", open = function() showAISettingsDialog() end },
     { label = t("Add Emojis to the result text") .. " -> " .. t("AI & Model Settings"), keys = "emoji suggest selective add emojis guard", open = function() showAISettingsDialog() end },
@@ -3132,6 +3247,10 @@ function backupSettings(isAutoPreUpdate)
   exportData.custom_action_menu_json = prefs.getString("custom_action_menu_json", settings.customActionMenuJson or "")
   exportData.custom_styles_json = prefs.getString("custom_styles_json", settings.customStylesJson or "")
   exportData.saved_profiles_json = prefs.getString("saved_profiles_json", settings.savedProfilesJson or "")
+  exportData.app_style_rules_json = prefs.getString("app_style_rules_json", settings.appStyleRulesJson or "")
+  exportData.enable_app_style_rules = (settings.enableAppStyleRules == true)
+  exportData.rewrite_depth = normalizeRewriteDepth(settings.rewriteDepth)
+  exportData.spoken_commands = (settings.spokenCommands == true)
   exportData.speech_timeout_ms = tostring(tonumber(settings.speechTimeoutMs) or 0)
 
   local payloadJson = cjson.encode(exportData)
@@ -3180,6 +3299,10 @@ function restoreSettings()
   settings.recentTextStyles = decoded.recentTextStyles or decoded.recent_text_styles or ""
   settings.customStylesJson = decoded.customStylesJson or decoded.custom_styles_json or ""
   settings.savedProfilesJson = decoded.savedProfilesJson or decoded.saved_profiles_json or ""
+  settings.appStyleRulesJson = decoded.appStyleRulesJson or decoded.app_style_rules_json or ""
+  settings.enableAppStyleRules = (pickBool("enableAppStyleRules", "enable_app_style_rules", false) == true)
+  settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
+  settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
   settings.speechTimeoutMs = tonumber(decoded.speechTimeoutMs or decoded.speech_timeout_ms or 0) or 0
   settings.customBaseUrl = decoded.customBaseUrl or decoded.custom_base_url or ""
   settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
@@ -3226,6 +3349,10 @@ function restoreSettings()
   save("custom_style_prompt", settings.customStylePrompt)
   save("custom_styles_json", settings.customStylesJson)
   save("saved_profiles_json", settings.savedProfilesJson)
+  save("app_style_rules_json", settings.appStyleRulesJson)
+  save("enable_app_style_rules", settings.enableAppStyleRules)
+  save("rewrite_depth", settings.rewriteDepth)
+  save("spoken_commands", settings.spokenCommands)
   save("recent_text_styles", settings.recentTextStyles)
   save("apply_style_in_chat", settings.applyStyleInChat)
   save("smart_emoji_guard", settings.smartEmojiGuard)
@@ -3281,6 +3408,10 @@ function reloadAllSettingsFromPreferences()
   settings.customStylePrompt = prefs.getString("custom_style_prompt", "")
   settings.customStylesJson = prefs.getString("custom_styles_json", "")
   settings.savedProfilesJson = prefs.getString("saved_profiles_json", "")
+  settings.appStyleRulesJson = prefs.getString("app_style_rules_json", "")
+  settings.enableAppStyleRules = prefs.getBoolean("enable_app_style_rules", false)
+  settings.rewriteDepth = normalizeRewriteDepth(prefs.getString("rewrite_depth", "balanced"))
+  settings.spokenCommands = prefs.getBoolean("spoken_commands", false)
   settings.recentTextStyles = prefs.getString("recent_text_styles", "")
   settings.applyStyleInChat = prefs.getBoolean("apply_style_in_chat", false)
   settings.smartEmojiGuard = prefs.getBoolean("smart_emoji_guard", true)
@@ -3329,6 +3460,10 @@ function clearAllSettings()
     customStylePrompt = "",
     customStylesJson = "",
     savedProfilesJson = "",
+    appStyleRulesJson = "",
+    enableAppStyleRules = false,
+    rewriteDepth = "balanced",
+    spokenCommands = false,
     recentTextStyles = "",
     applyStyleInChat = false,
     smartEmojiGuard = true,
@@ -3426,8 +3561,9 @@ function showBackupRestoreDialog()
   })
 end
 
-function showAddWordDialog()
-  addWordDlg = dlgCreate(t("Add a New Word"), {
+function showAddWordDialog(editSrc, editRepl)
+  local isEdit = (editSrc ~= nil and editSrc ~= "")
+  addWordDlg = dlgCreate(isEdit and t("Edit Word") or t("Add a New Word"), {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
@@ -3446,6 +3582,7 @@ function showAddWordDialog()
     {
       EditText,
       id = "original_word_input",
+      text = editSrc or "",
       layout_width = "fill",
       layout_height = "wrap_content",
       hint = t("Enter original word"),
@@ -3466,6 +3603,7 @@ function showAddWordDialog()
     {
       EditText,
       id = "replacement_word_input",
+      text = editRepl or "",
       layout_width = "fill",
       layout_height = "wrap_content",
       hint = t("Enter replacement word"),
@@ -3485,6 +3623,9 @@ function showAddWordDialog()
         local orig = trim(tostring(original_word_input.getText()))
         local repl = trim(tostring(replacement_word_input.getText()))
         if orig ~= "" and repl ~= "" then
+          if isEdit and editSrc ~= orig then
+            wordDict[editSrc] = nil
+          end
           wordDict[orig] = repl
           saveWordDictionary()
           service.speak(t("Word saved successfully"))
@@ -3508,8 +3649,13 @@ end
 function showWordDictionaryDialog()
   loadWordDictionary()
   local entries = {}
-  for src, repl in pairs(wordDict) do
-    table.insert(entries, src .. " → " .. repl)
+  local keyList = {}
+  for src, _ in pairs(wordDict) do
+    table.insert(keyList, src)
+  end
+  table.sort(keyList, function(a, b) return a:lower() < b:lower() end)
+  for _, src in ipairs(keyList) do
+    table.insert(entries, src .. " → " .. tostring(wordDict[src]))
   end
   wordDictDlg = dlgCreate(t("Word Dictionary"), {
     LinearLayout,
@@ -3528,8 +3674,22 @@ function showWordDictionaryDialog()
       layout_height = "wrap_content",
       textColor = "#FFFFFF",
       textSize = 16,
-      padding = "10dp",
+      padding = "8dp",
       gravity = "center",
+    },
+    {
+      EditText,
+      id = "word_search_box",
+      hint = t("Search dictionary..."),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      backgroundColor = "#1E293B",
+      textColor = "#FFFFFF",
+      hintTextColor = "#94A3B8",
+      padding = "10dp",
+      textSize = 13,
+      singleLine = true,
+      layout_margin = "8dp",
     },
     {
       ListView,
@@ -3593,50 +3753,101 @@ function showWordDictionaryDialog()
       end, 1),
     },
   })
+  local visibleEntries = entries
   if #entries > 0 then
     word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, entries))
+    pcall(function()
+      if word_search_box then
+        word_search_box.addTextChangedListener({
+          onTextChanged = function(seqText)
+            local q = trim(tostring(seqText or "")):lower()
+            local filtered = {}
+            for _, row in ipairs(entries) do
+              if q == "" or row:lower():find(q, 1, true) then
+                table.insert(filtered, row)
+              end
+            end
+            visibleEntries = filtered
+            word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filtered))
+          end,
+        })
+      end
+    end)
     word_list_view.setOnItemClickListener({
       onItemClick = function(_, _, position, _)
-        local rowStr = entries[position + 1]
+        local rowStr = visibleEntries[position + 1]
+        if not rowStr then return end
         local keyWord = rowStr:match("(.+) →")
         if keyWord then
-          deleteWordConfirmDlg = dlgCreate(t("Delete Word"), {
+          if wordActionDlg then pcall(function() wordActionDlg.dismiss() end); wordActionDlg = nil end
+          wordActionDlg = dlgCreate(keyWord, {
             LinearLayout,
             orientation = LinearLayout.VERTICAL,
             layout_width = "fill",
             layout_height = "wrap_content",
-            padding = "20dp",
-            backgroundColor = "#D32F2F",
+            padding = "16dp",
+            backgroundColor = "#0F172A",
             {
               TextView,
-              text = t("Do you want to delete this word?") .. "\n" .. rowStr,
+              text = rowStr,
               layout_width = "fill",
               layout_height = "wrap_content",
-              textColor = "#FFFFFF",
+              textColor = "#F8FAFC",
+              backgroundColor = "#1E293B",
+              padding = "12dp",
               textSize = 14,
-              padding = "10dp",
-              gravity = "center",
             },
-            {
-              LinearLayout,
-              orientation = LinearLayout.HORIZONTAL,
-              layout_width = "fill",
-              layout_height = "wrap_content",
-              layout_marginTop = "15dp",
-              btn(t("Delete"), "#F44336", function()
-                vibrate()
-                wordDict[keyWord] = nil
-                saveWordDictionary()
-                service.speak(t("Word deleted successfully"))
-                deleteWordConfirmDlg.dismiss()
-                wordDictDlg.dismiss()
-                showWordDictionaryDialog()
-              end, 1),
-              btn(t("Cancel"), "#4CAF50", function()
-                vibrate()
-                deleteWordConfirmDlg.dismiss()
-              end, 1),
-            },
+            btn(t("Edit Word"), "#0284C7", function()
+              vibrate()
+              wordActionDlg.dismiss()
+              showAddWordDialog(keyWord, wordDict[keyWord] or "")
+            end),
+            btn(t("Delete Word"), "#DC2626", function()
+              vibrate()
+              wordActionDlg.dismiss()
+              deleteWordConfirmDlg = dlgCreate(t("Delete Word"), {
+                LinearLayout,
+                orientation = LinearLayout.VERTICAL,
+                layout_width = "fill",
+                layout_height = "wrap_content",
+                padding = "20dp",
+                backgroundColor = "#D32F2F",
+                {
+                  TextView,
+                  text = t("Do you want to delete this word?") .. "\n" .. rowStr,
+                  layout_width = "fill",
+                  layout_height = "wrap_content",
+                  textColor = "#FFFFFF",
+                  textSize = 14,
+                  padding = "10dp",
+                  gravity = "center",
+                },
+                {
+                  LinearLayout,
+                  orientation = LinearLayout.HORIZONTAL,
+                  layout_width = "fill",
+                  layout_height = "wrap_content",
+                  layout_marginTop = "15dp",
+                  btn(t("Delete"), "#F44336", function()
+                    vibrate()
+                    wordDict[keyWord] = nil
+                    saveWordDictionary()
+                    service.speak(t("Word deleted successfully"))
+                    deleteWordConfirmDlg.dismiss()
+                    wordDictDlg.dismiss()
+                    showWordDictionaryDialog()
+                  end, 1),
+                  btn(t("Cancel"), "#4CAF50", function()
+                    vibrate()
+                    deleteWordConfirmDlg.dismiss()
+                  end, 1),
+                },
+              })
+            end),
+            btn(t("Back"), "#475569", function()
+              vibrate()
+              wordActionDlg.dismiss()
+            end),
           })
         end
       end,
@@ -3685,11 +3896,11 @@ end
 function dismissOpenDialogs()
   local dialogs = {
     subSettingsDlg, settingsMainDlg, actionPickerDlg, actionMenuDlg, updateDlg,
-    textStyleDlg, customStyleDlg, customStyleItemDlg, presetsDlg, presetItemDlg,
-    historyDlg, historyItemDlg, historyClearConfirmDlg,
+    textStyleDlg, customStyleDlg, customStyleItemDlg, presetsDlg, presetItemDlg, presetEditDlg,
+    appRulesDlg, appRuleItemDlg, historyDlg, historyItemDlg, historyClearConfirmDlg,
     chatDlg, developersdlg, dialog,
     resetConfirmDlg, openingConfigDlg, customApiDlg, contextInputDlg,
-    backupDlg, addWordDlg, wordDictDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
+    backupDlg, addWordDlg, wordDictDlg, wordActionDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
   }
   for _, d in ipairs(dialogs) do
     pcall(function() if d then d.dismiss() end end)
@@ -3743,6 +3954,7 @@ end
 
 function startApp()
   loadWordDictionary()
+  pcall(detectActivePackageName, nil)
   if settings.useCustomMode then
     showOptionsDialog()
   else

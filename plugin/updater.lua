@@ -1,5 +1,5 @@
-PLUGIN_VERSION_CODE = 5
-PLUGIN_VERSION_NAME = "1.4"
+PLUGIN_VERSION_CODE = 6
+PLUGIN_VERSION_NAME = "1.5"
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 updateDlg = nil
 

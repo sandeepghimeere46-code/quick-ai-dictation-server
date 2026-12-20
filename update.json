@@ -1,8 +1,8 @@
 {
   "name": "Quick AI Dictation",
-  "version": "1.4",
-  "version_code": 5,
-  "whats_new": "1. Dictation History & Undo: saves last 25 dictations with Re-insert, Undo to raw voice text, and Re-style with any style.\n2. Upgraded Chat with AI: multi-turn conversation memory, Insert into Text Box, Clear Chat, and active Style badge.\n3. Multiple Saved Custom Styles & Quick Presets: save custom style libraries and 1-tap full setup presets.\n4. Reliability & Speech Polish: 25s AI timeout watchdog, non-destructive Enhance Text safety, specific speech error messages, and configurable Voice Silence Timeout.\n5. Modular Architecture, Share Backup, Pre-Update Auto-Backup, and full 17-language sync (including Nigerian Pidgin & Nepali).",
+  "version": "1.5",
+  "version_code": 6,
+  "whats_new": "1. App Auto Style Rules: automatically pick text styles per app (e.g., WhatsApp, Telegram, Gmail, or any package name).\n2. Rewrite Depth & Length control: choose Balanced, Grammar Fix Only (Minimal Changes), Shorter / Tighten, or Detailed / Expanded.\n3. Editable Saved Custom Styles & Editable Quick Presets right inside their lists.\n4. Upgraded Word Dictionary: live search box, alphabetical sorting, and Edit Word option, plus optional Spoken Formatting Commands (new line, new paragraph).\n5. Full 17-language UI sync (363 keys per language including Nepali and Nigerian Pidgin).",
   "files": [
     {
       "path": "S_S/S M.mp3",
@@ -14,103 +14,109 @@
       "path": "Translation strings/Arabic.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Arabic.lua",
       "min_bytes": 50,
-      "sha256": "f3601c83ff498ff6946ae7ecb1798dec81148956ec0164804237529fcdc0b55f"
+      "sha256": "eb1bc9e537a8e2878226d940808db75ea8c0c443ebee2d18d048db83631892e2"
     },
     {
       "path": "Translation strings/Bengali.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Bengali.lua",
       "min_bytes": 50,
-      "sha256": "73ca3439abcbf31849197c2397c9975459080a3f7cf8e3800ddebf4cab5cd73a"
+      "sha256": "6495b14d518142c57da2ba4776234dd66326625c97295825cf194bf2d7d98f41"
     },
     {
       "path": "Translation strings/English.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/English.lua",
       "min_bytes": 50,
-      "sha256": "88694213280f67faf1780030605b71afb0ba375dad41e0533b199e1804894392"
+      "sha256": "d308cf0cf0e2f7e3af743bc9d26a6710e850c6f8249031d0d20a3d2934138269"
     },
     {
       "path": "Translation strings/Hindi.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Hindi.lua",
       "min_bytes": 50,
-      "sha256": "a9f416be6c910d8ee6c5f0fc66cdd303c84581c10284616f5634f64e52bb29e9"
+      "sha256": "65e9ae7115a5c0cf05c6fa5e5052504694d208afa24689e35ac7a4f6fdd82da6"
     },
     {
       "path": "Translation strings/Indonesian.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Indonesian.lua",
       "min_bytes": 50,
-      "sha256": "1d884b57f5660273216ee2dd1d96dfa2cef52a7b4e70c4cccbfad08a2648914b"
+      "sha256": "f7cb06a6f48b64263a4b772687cc5fef0d7a07cb12d6354f6a0747fda58f0345"
     },
     {
       "path": "Translation strings/Nepali.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Nepali.lua",
       "min_bytes": 50,
-      "sha256": "4b4f81ff43781bec697d8478dae23b7216fd3c215e50a0a558af603869ee0f3c"
+      "sha256": "30c66968eda71007ea871c8a4b17bb4f41b26404a72bb950175cac320bfea67e"
     },
     {
       "path": "Translation strings/Persian.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Persian.lua",
       "min_bytes": 50,
-      "sha256": "5ec9737733d717e55a7eebd2067a934f45269fc2e694f22e21f0018c32d98926"
+      "sha256": "50e06765c0ae0608dc19567516e1f0960050a5abd0714ae03468abe3654d46b9"
     },
     {
       "path": "Translation strings/Pigeon (nigeria).lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Pigeon%20%28nigeria%29.lua",
       "min_bytes": 50,
-      "sha256": "174e707bee7f7f979643e7d2b36363a24ba8d4157e3449ffbec74e3ae6231b8b"
+      "sha256": "40267cd4be340f7c28a06e31cbd6a50367a5164adbcf0b258adc5a2edf99a7f8"
     },
     {
       "path": "Translation strings/Polish.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Polish.lua",
       "min_bytes": 50,
-      "sha256": "185074779b259310b8d4bb785521049520ad1a6cfae402d3a4c10c31057cc1b1"
+      "sha256": "635fb9b7143469f26f501f851a8c5085a75bf7cb62c91ff4b256ba03d046aff6"
     },
     {
       "path": "Translation strings/Portuguese (Brazil).lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Portuguese%20%28Brazil%29.lua",
       "min_bytes": 50,
-      "sha256": "4d9a11c27be021693f6f8d78bc56bbea14e197a299a3e6b644e113162d692cf5"
+      "sha256": "cb4e401b5ec8302f133d6a4768dc047bdf4bbc98e3af6c9356390d8bcfdd7cad"
     },
     {
       "path": "Translation strings/Russian.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Russian.lua",
       "min_bytes": 50,
-      "sha256": "63d2abe6d0bb327b611af883099ab3dbbb819964d2f9de6d433dd62aeb988889"
+      "sha256": "5d810f75af51710d31d348e25adb662d7b2eb6ad9e3b81ff7f158dd118b45f34"
     },
     {
       "path": "Translation strings/Spanish.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Spanish.lua",
       "min_bytes": 50,
-      "sha256": "287fc24bd72b6d69d7189cfdff5298cd3b0dd6a1f507cd48f1fc71c37698c0c1"
+      "sha256": "2e744c64f7b3f4a48a18960801296c682a25bfc248525510494835c9efe70ca9"
     },
     {
       "path": "Translation strings/Thai.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Thai.lua",
       "min_bytes": 50,
-      "sha256": "1cd269097dd1930d1254d09479ba10b2037d0a9755a62a669bf09f9ce1d0b9f4"
+      "sha256": "18e82d69523cccc9c51d3ae20c3074724cb5e54ff6a98fed94e54730f4d596c0"
     },
     {
       "path": "Translation strings/Turkish.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Turkish.lua",
       "min_bytes": 50,
-      "sha256": "3100201ca80ec8ae53532111342e35645b51dfdb2d54bbd8a80d3ee0cf6e072d"
+      "sha256": "b64c8baebd2c9429e3c7ef2a4ac71e2e154b6dd185a6b47e04c67ac6c0a96879"
     },
     {
       "path": "Translation strings/Vietnamese.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/Vietnamese.lua",
       "min_bytes": 50,
-      "sha256": "4b190b204b0af3b6b688fc4eceb4401522b1fc57ecc34c38a2c6b98477a0dca6"
+      "sha256": "8924b85901ab3dd89551001dd926560e2282b2225bca715f9ef37c94edb5acc7"
     },
     {
       "path": "Translation strings/chinese.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/chinese.lua",
       "min_bytes": 50,
-      "sha256": "fdb2082bed3d780e361eda458de202f9ffd06c0df473b735fb41fe1e2b29e60f"
+      "sha256": "685ffccf4e2bf0528af172f3901dd0c64253fcd8bc3f28820300725ef96b7924"
     },
     {
       "path": "Translation strings/danish.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/Translation%20strings/danish.lua",
       "min_bytes": 50,
-      "sha256": "d6c0a3c75605a3a2c9997e5a0ea18affcc90d37b3db819beef4874e4f763d301"
+      "sha256": "423a84720b78de53c9087172c41a75e0deb53d8e0d5d0df03c69f6c90bf295f6"
+    },
+    {
+      "path": "app_rules.lua",
+      "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/app_rules.lua",
+      "min_bytes": 50,
+      "sha256": "7d3833b57915831b663457c23b3a00be9666612098f2bafa221fcc1f4ee9eca0"
     },
     {
       "path": "c_w_a.lua",
@@ -146,19 +152,19 @@
       "path": "main.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/main.lua",
       "min_bytes": 50,
-      "sha256": "85c0ed93cfb356b9ad7e13e2fa7410fee77f115c8b321942efbc52a4de26c9c5"
+      "sha256": "33bfa59eeda7eec868fdbd714fa3a1b892cb65c546e6a6d4aa49e005e9bfc538"
     },
     {
       "path": "text_styles.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/text_styles.lua",
       "min_bytes": 50,
-      "sha256": "694791dc1284843d7e145d50fb9c51958df03b58ae4aded1ac67879264b26fbd"
+      "sha256": "abc780d5121c9060843e9ea8aa20beea496bc24bbac65fa3cadb45b310aacdbd"
     },
     {
       "path": "updater.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/updater.lua",
       "min_bytes": 50,
-      "sha256": "765008071e14b0dab95afc114d866ed3dfc1e3cbec4ea287a5b49018734c64c9"
+      "sha256": "12900f36a8e175fbf23f839dc190f7921eeef805ba74009e766f4050c35fcb01"
     }
   ]
 }

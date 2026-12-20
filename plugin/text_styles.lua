@@ -25,6 +25,13 @@ TEXT_STYLE_CATALOG = {
   { id = "custom", label = "Custom Style", prompt = "" },
 }
 
+REWRITE_DEPTH_OPTIONS = {
+  { id = "balanced", label = "Balanced (Default)", prompt = "" },
+  { id = "minimal", label = "Grammar Fix Only (Minimal Changes)", prompt = "Keep the original wording and sentence structure closely intact; fix only grammar, spelling, and punctuation with minimal edits.\n" },
+  { id = "shorter", label = "Shorter / Tighten", prompt = "Keep the output noticeably shorter, tighter, and more condensed without losing key facts.\n" },
+  { id = "detailed", label = "Detailed / Expanded", prompt = "Elaborate slightly with clear, natural supporting detail while preserving the original intent.\n" },
+}
+
 local STYLE_LEGACY_ALIASES = {
   ["normal"] = "normal",
   ["professional"] = "professional",
@@ -73,6 +80,26 @@ function getTextStyleInstruction(modeStr)
   end
   if entry.prompt ~= "" then
     return entry.prompt .. "\n"
+  end
+  return ""
+end
+
+function normalizeRewriteDepth(depthStr)
+  local d = trim(tostring(depthStr or "balanced")):lower()
+  for _, opt in ipairs(REWRITE_DEPTH_OPTIONS) do
+    if opt.id == d then
+      return opt.id
+    end
+  end
+  return "balanced"
+end
+
+function getRewriteDepthInstruction(depthStr)
+  local id = normalizeRewriteDepth(depthStr)
+  for _, opt in ipairs(REWRITE_DEPTH_OPTIONS) do
+    if opt.id == id then
+      return opt.prompt or ""
+    end
   end
   return ""
 end
@@ -157,8 +184,9 @@ customStyleItemDlg = nil
 textStyleDlg = nil
 presetsDlg = nil
 presetItemDlg = nil
+presetEditDlg = nil
 
-function showCustomStyleEditorDialog(onSaved)
+function showCustomStyleEditorDialog(onSaved, prefillName, prefillPrompt, editingOrigName)
   if customStyleDlg then
     pcall(function() customStyleDlg.dismiss() end)
     customStyleDlg = nil
@@ -175,6 +203,9 @@ function showCustomStyleEditorDialog(onSaved)
   if #displayRows == 0 then
     table.insert(displayRows, t("No saved custom styles yet"))
   end
+
+  local initialName = prefillName or ""
+  local initialPrompt = prefillPrompt ~= nil and prefillPrompt or (settings.customStylePrompt or "")
 
   local layout = {
     ScrollView,
@@ -199,7 +230,7 @@ function showCustomStyleEditorDialog(onSaved)
       {
         EditText,
         id = "custom_style_name_input",
-        text = "",
+        text = initialName,
         hint = t("e.g., WhatsApp Client Reply"),
         layout_width = "fill",
         layout_height = "wrap_content",
@@ -221,7 +252,7 @@ function showCustomStyleEditorDialog(onSaved)
       {
         EditText,
         id = "custom_style_prompt_input",
-        text = settings.customStylePrompt or "",
+        text = initialPrompt,
         hint = t("e.g., Short energetic WhatsApp status message"),
         layout_width = "fill",
         layout_height = "110dp",
@@ -265,10 +296,12 @@ function showCustomStyleEditorDialog(onSaved)
           if nm == "" then
             nm = txt:sub(1, 28)
           end
+          local origLower = editingOrigName and trim(editingOrigName):lower() or ""
           local updated = {}
           table.insert(updated, { name = nm, prompt = txt })
           for _, item in ipairs(savedList) do
-            if item.name:lower() ~= nm:lower() then
+            local itemLower = item.name:lower()
+            if itemLower ~= nm:lower() and (origLower == "" or itemLower ~= origLower) then
               table.insert(updated, item)
             end
           end
@@ -355,6 +388,15 @@ function showCustomStyleEditorDialog(onSaved)
                 end
                 service.speak(t("Custom text style saved"))
                 if onSaved then onSaved() end
+              end),
+              btn(t("Edit Style"), "#0284C7", function()
+                vibrate()
+                if customStyleItemDlg then
+                  pcall(function() customStyleItemDlg.dismiss() end)
+                  customStyleItemDlg = nil
+                end
+                service.speak(t("Loaded style for editing"))
+                showCustomStyleEditorDialog(onSaved, picked.name, picked.prompt, picked.name)
               end),
               btn(t("Delete"), "#DC2626", function()
                 vibrate()
@@ -528,6 +570,118 @@ function showTextStyleDialog(onPicked)
         if onPicked then onPicked(chosenLabel) end
       end
     end,
+  })
+end
+
+local function showEditPresetDialog(presetsList, index)
+  local target = presetsList[index]
+  if not target then return end
+  if presetEditDlg then
+    pcall(function() presetEditDlg.dismiss() end)
+    presetEditDlg = nil
+  end
+  local editedStyle = normalizeTextStyle(target.selectedMode or "normal")
+  local editedCustomPrompt = target.customStylePrompt or ""
+
+  presetEditDlg = dlgCreate(t("Edit Preset"), {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    {
+      LinearLayout,
+      orientation = LinearLayout.VERTICAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      padding = "14dp",
+      {
+        TextView,
+        text = t("Preset Name"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "6dp",
+      },
+      {
+        EditText,
+        id = "edit_preset_name_input",
+        text = tostring(target.name or ""),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#1E293B",
+        textColor = "#FFFFFF",
+        padding = "10dp",
+        singleLine = true,
+      },
+      {
+        Button,
+        id = "edit_preset_style_btn",
+        text = t("Style") .. ": " .. getTextStyleDisplayLabel(editedStyle),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#0D9488",
+        textColor = "#FFFFFF",
+        padding = "10dp",
+        allCaps = false,
+        onClick = function()
+          vibrate()
+          local prevGlobal = settings.selectedMode
+          local prevCustom = settings.customStylePrompt
+          showTextStyleDialog(function(newLabel)
+            editedStyle = normalizeTextStyle(settings.selectedMode)
+            editedCustomPrompt = settings.customStylePrompt or ""
+            settings.selectedMode = prevGlobal
+            settings.customStylePrompt = prevCustom
+            save("selected_mode", prevGlobal)
+            save("custom_style_prompt", prevCustom)
+            pcall(function()
+              if edit_preset_style_btn then
+                edit_preset_style_btn.setText(t("Style") .. ": " .. tostring(newLabel))
+              end
+            end)
+          end)
+        end,
+      },
+      makeSwitchItem("edit_preset_translate_sw", "Translate result text", target.translateText == true),
+      makeSwitchItem("edit_preset_ai_sw", "Use AI mode", target.useAIMode ~= false),
+      makeSwitchItem("edit_preset_emoji_sw", "Add Emojis to the result text", target.addEmoji == true),
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        layout_marginTop = "12dp",
+        btn(t("Save"), "#16A34A", function()
+          vibrate()
+          local newName = trim(tostring(edit_preset_name_input.getText()))
+          if newName == "" then
+            service.speak(t("Please enter a preset name first"))
+            return
+          end
+          target.name = newName
+          target.selectedMode = editedStyle
+          target.customStylePrompt = editedCustomPrompt
+          target.translateText = edit_preset_translate_sw and edit_preset_translate_sw.isChecked() or false
+          target.useAIMode = edit_preset_ai_sw and (edit_preset_ai_sw.isChecked() ~= false) or false
+          target.addEmoji = edit_preset_emoji_sw and edit_preset_emoji_sw.isChecked() or false
+          saveWorkflowPresets(presetsList)
+          if presetEditDlg then
+            pcall(function() presetEditDlg.dismiss() end)
+            presetEditDlg = nil
+          end
+          service.speak(t("Preset updated"))
+          showPresetsDialog()
+        end, 1),
+        btn(t("Back"), "#475569", function()
+          vibrate()
+          if presetEditDlg then
+            pcall(function() presetEditDlg.dismiss() end)
+            presetEditDlg = nil
+          end
+        end, 1),
+      },
+    },
   })
 end
 
@@ -706,6 +860,14 @@ function showPresetsDialog()
                   presetsDlg = nil
                 end
                 service.speak(t("Preset applied") .. ": " .. picked.name)
+              end),
+              btn(t("Edit Preset"), "#0284C7", function()
+                vibrate()
+                if presetItemDlg then
+                  pcall(function() presetItemDlg.dismiss() end)
+                  presetItemDlg = nil
+                end
+                showEditPresetDialog(presets, pos + 1)
               end),
               btn(t("Delete"), "#DC2626", function()
                 vibrate()
