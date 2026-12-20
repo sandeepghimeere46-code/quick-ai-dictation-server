@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.5",
-  "updated_at": "2026-12-20T12:22:08Z",
-  "message": "Quick AI Dictation v1.5 is now available!\n\nWhat's New:\n1. Per-App Smart Auto Style Rules (auto style for WhatsApp, Telegram, Gmail, or custom apps).\n2. Rewrite Depth & Length selector (Balanced, Grammar Fix Only, Shorter, Detailed).\n3. Edit Saved Custom Styles & Edit Quick Presets in place.\n4. Word Dictionary Search + Edit Word + Spoken Formatting Commands (new line / new paragraph).\n5. Complete 17-language UI translations (363 keys each).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.6",
+  "updated_at": "2026-12-20T12:38:13Z",
+  "message": "Quick AI Dictation v1.6 is now available!\n\nWhat's New:\n1. Smarter punctuation & formatting fix: keeps URLs, decimals, version numbers, and new lines intact.\n2. Safer Word Dictionary: whole-word matching prevents replacing inside unrelated words.\n3. Smoother continuous dictation (fixes Recognizer Busy errors) & automatic OTA file retry.\n4. Chat with AI Regenerate button + double-tap protection & full 17-language UI coverage (376 keys).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }

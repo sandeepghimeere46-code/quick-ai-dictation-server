@@ -1,41 +1,47 @@
 function getOrderedLangs()
-  local v3, v5
-  local tbl = {}
-  local tbl2 = {}
-  local function v7(arg)
-    local v15
-    if arg then
-      v15 = tbl2[arg]
-      if not v15 then
-        table.insert(tbl, arg)
-        tbl2[arg] = true
-      end
+  local list = {}
+  local seen = {}
+  local function addIf(langName)
+    if langName and not seen[langName] and languageCodes[langName] then
+      table.insert(list, langName)
+      seen[langName] = true
     end
   end
 
-  v7(settings.selectedLanguage)
-  v7(settings.selectedTargetLanguage)
-  for v14, v15 in ipairs(recentLanguages) do
-    v7(v15)
+  addIf(settings.selectedLanguage)
+  addIf(settings.selectedTargetLanguage)
+  for _, langName in ipairs(recentLanguages) do
+    addIf(langName)
   end
-  local v8 = {}
-  for v14, v15 in pairs(languageCodes) do
-    v3 = tbl2[v14]
-    if not v3 then
-      table.insert(v8, v14)
+  local remaining = {}
+  for langName, _ in pairs(languageCodes) do
+    if not seen[langName] then
+      table.insert(remaining, langName)
     end
   end
-  table.sort(v8, function(arg, arg2)
-    return string.lower(arg) < string.lower(arg2)
+  table.sort(remaining, function(a, b)
+    return string.lower(a) < string.lower(b)
   end)
-  for _, langName in ipairs(v8) do
-    table.insert(tbl, langName)
+  for _, langName in ipairs(remaining) do
+    table.insert(list, langName)
   end
-  return tbl
+  return list
 end
 
-function showLangDialog(title, mode, onSelect)
-  local v4 = getOrderedLangs()
+function showLangDialog(title, currentSelected, onSelect)
+  local ordered = getOrderedLangs()
+  local function formatLangRow(langName)
+    if currentSelected and langName == currentSelected then
+      return langName .. " (" .. t("Selected") .. ")"
+    end
+    return langName
+  end
+
+  local displayRows = {}
+  for _, l in ipairs(ordered) do
+    table.insert(displayRows, formatLangRow(l))
+  end
+
   dialog = dlgCreate(title, {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
@@ -46,7 +52,7 @@ function showLangDialog(title, mode, onSelect)
       id = "search_box",
       hint = t("Search languages"),
       layout_width = "fill",
-      layout_height = "wrap",
+      layout_height = "wrap_content",
       textSize = 12,
       singleLine = true,
     },
@@ -57,32 +63,41 @@ function showLangDialog(title, mode, onSelect)
       layout_height = "0dp",
       layout_weight = 1,
     },
-    btn(t("Go Back"), "#F44336", function()
+    btn(t("Back"), "#475569", function()
+      vibrate()
       if dialog then
         dialog.dismiss()
       end
     end),
   })
-  languageListView.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, v4))
+
+  local visibleRaw = ordered
+  languageListView.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, displayRows))
   search_box.addTextChangedListener({
     onTextChanged = function(seqText)
-      local v19
-      local v12 = tostring(seqText):lower()
-      local v13 = {}
-      for v20, v21 in ipairs(v4) do
-        v19 = string.find(v21:lower(), v12)
-        if v19 then
-          table.insert(v13, v21)
+      local q = trim(tostring(seqText or "")):lower()
+      local filteredRaw = {}
+      local filteredDisp = {}
+      for _, l in ipairs(ordered) do
+        if q == "" or string.find(l:lower(), q, 1, true) then
+          table.insert(filteredRaw, l)
+          table.insert(filteredDisp, formatLangRow(l))
         end
       end
-      languageListView.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, v13))
+      visibleRaw = filteredRaw
+      languageListView.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filteredDisp))
     end,
   })
   languageListView.setOnItemClickListener({
-    onItemClick = function(parent, view, position, id2)
-      onSelect(parent.getItemAtPosition(position))
-      if dialog then
-        dialog.dismiss()
+    onItemClick = function(_, _, position, _)
+      local pickedLang = visibleRaw[position + 1]
+      if pickedLang then
+        vibrate()
+        pcall(function() service.speak(t("Language set to") .. " " .. pickedLang) end)
+        onSelect(pickedLang)
+        if dialog then
+          dialog.dismiss()
+        end
       end
     end,
   })

@@ -284,8 +284,9 @@ function showHistoryDialog()
                   if type(showTextStyleDialog) == "function" then
                     showTextStyleDialog(function()
                       if type(processTextWithAI) == "function" then
+                        local pickedStyle = (type(normalizeTextStyle) == "function" and normalizeTextStyle(settings.selectedMode)) or settings.selectedMode
                         local tLang = (item.translated and settings.selectedTargetLanguage) or (settings.translateText and settings.selectedTargetLanguage) or nil
-                        processTextWithAI(item.rawText, "", tLang, { rawOriginal = item.rawText })
+                        processTextWithAI(item.rawText, "", tLang, { rawOriginal = item.rawText, styleOverride = pickedStyle })
                       end
                     end)
                   end

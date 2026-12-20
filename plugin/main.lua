@@ -70,7 +70,28 @@ function fixPunct(arg)
   if not arg or arg == "" then
     return ""
   end
-  return tostring(arg):gsub("%s*([%.%?%,!])%s*", "%1 "):gsub("%s*([%.%?%,!])$", "%1"):gsub("%s+$", "")
+  local s = tostring(arg):gsub("\r\n", "\n"):gsub("\r", "\n")
+  local saved = {}
+  local function protect(pat)
+    s = s:gsub(pat, function(tok)
+      table.insert(saved, tok)
+      return "\1QADTOK" .. #saved .. "\2"
+    end)
+  end
+  protect("https?://%S+")
+  protect("[%w._%+%-%d]+@[%w%.%-]+%.%a+")
+  protect("%d+[%.%,]%d+[%.%,%d]*")
+  protect("%f[%w]v%d+%.%d+[%.%d]*")
+
+  s = s:gsub("[ \t]+([%.%?%,!])", "%1")
+  s = s:gsub("([%?%!%,])([^%s\"%)%]%\2\n])", "%1 %2")
+  s = s:gsub("%.([^%s%.%\n\"%)%]%\2%d])", ". %1")
+  s = s:gsub("[ \t]+", " ")
+  s = s:gsub("[ \t]+\n", "\n"):gsub("\n[ \t]+", "\n")
+  s = s:gsub("\1QADTOK(%d+)\2", function(idx)
+    return saved[tonumber(idx)] or ""
+  end)
+  return s:match("^[ \t]*(.-)[ \t]*$") or ""
 end
 
 function urlEncode(arg)
@@ -1020,26 +1041,39 @@ function enhanceResult(arg, noProcess, meta)
   releaseWakeLockSafe()
 end
 
-local function escapeLuaPattern(arg)
-  return arg:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%1")
-end
-
-local function applyWordDictionary(arg)
+function applyWordDictionary(arg)
   if not arg or arg == "" then
     return arg
   end
-  for srcWord, replWord in pairs(wordDict) do
+  local keys = {}
+  for srcWord, _ in pairs(wordDict) do
+    if trim(srcWord) ~= "" then
+      table.insert(keys, srcWord)
+    end
+  end
+  table.sort(keys, function(a, b) return #a > #b end)
+
+  for _, srcWord in ipairs(keys) do
+    local replWord = wordDict[srcWord]
+    local lowerSrc = srcWord:lower()
+    local needLeftBoundary = srcWord:sub(1, 1):match("[%w_]") ~= nil
+    local needRightBoundary = srcWord:sub(-1):match("[%w_]") ~= nil
     local lowerText = arg:lower()
-    local lowerPattern = escapeLuaPattern(srcWord:lower())
     local pos = 1
     while true do
-      local s, e = lowerText:find(lowerPattern, pos, true)
+      local s, e = lowerText:find(lowerSrc, pos, true)
       if not s then
         break
       end
-      arg = arg:sub(1, s - 1) .. replWord .. arg:sub(e + 1)
-      lowerText = arg:lower()
-      pos = s + string.len(replWord)
+      local leftOk = (not needLeftBoundary) or (s == 1) or (arg:sub(s - 1, s - 1):match("[%w_]") == nil)
+      local rightOk = (not needRightBoundary) or (e == #arg) or (arg:sub(e + 1, e + 1):match("[%w_]") == nil)
+      if leftOk and rightOk then
+        arg = arg:sub(1, s - 1) .. replWord .. arg:sub(e + 1)
+        lowerText = arg:lower()
+        pos = s + #replWord
+      else
+        pos = e + 1
+      end
     end
   end
   return arg
@@ -1098,7 +1132,9 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
   end
 
   local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(opts.targetNode)) or ""
-  local activeStyleId = (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg)) or normalizeTextStyle(settings.selectedMode)
+  local activeStyleId = (opts.styleOverride and normalizeTextStyle(opts.styleOverride))
+    or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
+    or normalizeTextStyle(settings.selectedMode)
   if wordCount == 1 and activeStyleId == "normal" and not settings.translateText then
     local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
     if type(recordDictationHistory) == "function" then
@@ -1282,9 +1318,13 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
     return
   end
 
+  local listenerFinished = false
   local listener = luajava.createProxy("android.speech.RecognitionListener", {
     onResults = function(resultsBundle)
-      local matches = resultsBundle.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+      if listenerFinished then return end
+      listenerFinished = true
+      local scheduleContinuousLang = nil
+      local matches = resultsBundle and resultsBundle.getParcelableArrayList and resultsBundle.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
       if matches and matches.size() > 0 then
         local recognized = tostring(matches.get(0) or "")
         if type(onTextCallback) == "function" then
@@ -1300,8 +1340,7 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
           end
           handleCommand(recognized, tgtLang)
           if allowContinuous and settings.useContinuousVoiceDictation then
-            local nextLang = (langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
-            runSpeechRecognition(nextLang, true)
+            scheduleContinuousLang = (langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
           end
         end
       end
@@ -1314,8 +1353,15 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
       end
       unregisterProximitySensor()
       releaseWakeLockSafe()
+      if scheduleContinuousLang then
+        task(300, function()
+          runSpeechRecognition(scheduleContinuousLang, true)
+        end)
+      end
     end,
     onError = function(errCode)
+      if listenerFinished then return end
+      listenerFinished = true
       service.speak(getSpeechErrorMessage(errCode))
       pcall(function() recognizer.destroy() end)
       if settings.playSound then

@@ -1,5 +1,5 @@
-PLUGIN_VERSION_CODE = 6
-PLUGIN_VERSION_NAME = "1.5"
+PLUGIN_VERSION_CODE = 7
+PLUGIN_VERSION_NAME = "1.6"
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 updateDlg = nil
 
@@ -129,22 +129,57 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
     if onProgress then
       onProgress(idx, total, relPath)
     end
-    local sep = fileUrl:find("?") and "&" or "?"
-    Http.get(fileUrl .. sep .. "t=" .. tostring(os.time()), function(code, body)
-      if code ~= 200 or not body or #body < (tonumber(entry.min_bytes) or 1) then
-        if onDone then onDone(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")") end
-        return
-      end
-      if relPath:match("%.lua$") then
-        local head = body:sub(1, 40)
-        if head:find("^%s*<!?[dD][oO][cC][tT][yY][pP][eE]") or head:find("^%s*<[hH][tT][mM][lL]") or head:find("^404:") then
-          if onDone then onDone(false, "Invalid Lua download for " .. relPath) end
-          return
+    local function downloadOne(attempt)
+      local settled = false
+      local guardTimer = nil
+      local function stopTimer()
+        if guardTimer then
+          pcall(function() guardTimer.stop() end)
+          guardTimer = nil
         end
       end
-      table.insert(staged, { path = relPath, data = body })
-      fetchIdx(idx + 1)
-    end)
+      if Ticker then
+        pcall(function()
+          guardTimer = Ticker()
+          guardTimer.Period = 18000
+          guardTimer.onTick = function()
+            stopTimer()
+            if settled then return end
+            settled = true
+            if attempt < 2 then
+              downloadOne(attempt + 1)
+            else
+              if onDone then onDone(false, "Download timed out for " .. relPath) end
+            end
+          end
+          guardTimer.start()
+        end)
+      end
+      local sep = fileUrl:find("?") and "&" or "?"
+      Http.get(fileUrl .. sep .. "t=" .. tostring(os.time()), function(code, body)
+        stopTimer()
+        if settled then return end
+        settled = true
+        if code ~= 200 or not body or #body < (tonumber(entry.min_bytes) or 1) then
+          if attempt < 2 then
+            downloadOne(attempt + 1)
+          else
+            if onDone then onDone(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")") end
+          end
+          return
+        end
+        if relPath:match("%.lua$") then
+          local head = body:sub(1, 40)
+          if head:find("^%s*<!?[dD][oO][cC][tT][yY][pP][eE]") or head:find("^%s*<[hH][tT][mM][lL]") or head:find("^404:") then
+            if onDone then onDone(false, "Invalid Lua download for " .. relPath) end
+            return
+          end
+        end
+        table.insert(staged, { path = relPath, data = body })
+        fetchIdx(idx + 1)
+      end)
+    end
+    downloadOne(1)
   end
 
   fetchIdx(1)

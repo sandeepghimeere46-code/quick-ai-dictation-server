@@ -36,6 +36,8 @@ end
 
 chatHistory = {}
 lastChatReply = ""
+lastChatUserPrompt = ""
+isChatGenerating = false
 
 function showChatDialog()
   local function formatModelHeader(modelLabel)
@@ -51,7 +53,7 @@ function showChatDialog()
     local parts = {}
     for _, turn in ipairs(chatHistory) do
       if turn.role == "user" then
-        table.insert(parts, "You: " .. tostring(turn.text or ""))
+        table.insert(parts, t("You") .. ": " .. tostring(turn.text or ""))
       else
         table.insert(parts, tostring(turn.model or "AI") .. ": " .. tostring(turn.text or ""))
       end
@@ -106,7 +108,20 @@ function showChatDialog()
     visibility = (#chatHistory > 0 and lastChatReply ~= "") and View.VISIBLE or View.GONE,
   }
   actionRow2[1] = LinearLayout
-  actionRow2[2] = btn(t("Share response"), "#FF9800", function()
+  actionRow2[2] = btn(t("Regenerate"), "#7C3AED", function()
+    if isChatGenerating then
+      speak(t("Generating Response, Please Wait"))
+      return
+    end
+    local prevPrompt = trim(tostring(lastChatUserPrompt or ""))
+    if prevPrompt == "" then return end
+    if #chatHistory >= 2 and chatHistory[#chatHistory].role == "assistant" and chatHistory[#chatHistory - 1].role == "user" then
+      table.remove(chatHistory)
+      table.remove(chatHistory)
+    end
+    sendSuggestedMessage(prevPrompt)
+  end, 1)
+  actionRow2[3] = btn(t("Share response"), "#FF9800", function()
     local latest = trim(tostring(lastChatReply or ""))
     if latest ~= "" then
       pcall(function()
@@ -124,9 +139,11 @@ function showChatDialog()
       end)
     end
   end, 1)
-  actionRow2[3] = btn(t("Clear Chat"), "#64748B", function()
+  actionRow2[4] = btn(t("Clear Chat"), "#64748B", function()
+    isChatGenerating = false
     chatHistory = {}
     lastChatReply = ""
+    lastChatUserPrompt = ""
     pcall(function()
       if user_message_view then
         user_message_view.setText("")
@@ -174,6 +191,10 @@ function showChatDialog()
     end
   end, 1)
   v10[3] = btn(t("Send"), "#2196F3", function()
+    if isChatGenerating then
+      speak(t("Generating Response, Please Wait"))
+      return
+    end
     local v12 = tostring(message_input.getText())
     if v12 ~= "" then
       sendSuggestedMessage(v12)
@@ -229,8 +250,14 @@ function showChatDialog()
   tbl[2] = tbl2
 
   function sendSuggestedMessage(arg)
+    if isChatGenerating then
+      speak(t("Generating Response, Please Wait"))
+      return
+    end
     local userMsg = (type(trim) == "function" and trim(arg)) or tostring(arg or "")
     if userMsg ~= "" then
+      isChatGenerating = true
+      lastChatUserPrompt = userMsg
       local configuredModel = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
       speak(t("Generating Response, Please Wait"))
       pcall(function()
@@ -238,7 +265,7 @@ function showChatDialog()
           active_model_view.setText(formatModelHeader(configuredModel))
         end
         if user_message_view then
-          user_message_view.setText("You: " .. userMsg)
+          user_message_view.setText(t("You") .. ": " .. userMsg)
           user_message_view.setVisibility(View.VISIBLE)
         end
       end)
@@ -269,6 +296,7 @@ function showChatDialog()
         .. "User: " .. userMsg .. "\nAssistant:"
 
       requestUnifiedAI(promptWithRule, function(replyText, replyingModel)
+        isChatGenerating = false
         local activeReplyModel = (replyingModel and trim(tostring(replyingModel)) ~= "") and trim(tostring(replyingModel)) or configuredModel
         local cleanReply = decodeResponse(replyText) or ""
         if type(stripMarkdownSymbols) == "function" then
@@ -303,6 +331,7 @@ function showChatDialog()
         end)
         service.speak(cleanReply)
       end, function(errCode, errReason)
+        isChatGenerating = false
         local detail = (type(trim) == "function" and trim(tostring(errReason or ""))) or tostring(errReason or "")
         local msg = t("Error! Please try again.")
         if detail ~= "" then
