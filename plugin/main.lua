@@ -1,20 +1,21 @@
 uiLanguages = {
-  ["English (Default)"] = "English",
-  ["Vietnamese"] = "Vietnamese",
-  ["Indonesian"] = "Indonesian",
+  ["Arabic"] = "Arabic",
+  ["Bengali"] = "Bengali",
   ["Chinese"] = "chinese",
   ["Danish"] = "danish",
-  ["Polish"] = "Polish",
-  ["Spanish"] = "Spanish",
-  ["Pigeon (Nigeria)"] = "pigeon (nigeria)",
+  ["English"] = "English",
   ["Hindi"] = "Hindi",
-  ["Bengali"] = "Bengali",
-  ["Russian"] = "Russian",
-  ["Portuguese (Brazil)"] = "Portuguese (Brazil)",
-  ["Turkish"] = "Turkish",
-  ["Arabic"] = "Arabic",
+  ["Indonesian"] = "Indonesian",
+  ["Nepali"] = "Nepali",
   ["Persian"] = "Persian",
+  ["Pigeon (Nigeria)"] = "Pigeon (nigeria)",
+  ["Polish"] = "Polish",
+  ["Portuguese (Brazil)"] = "Portuguese (Brazil)",
+  ["Russian"] = "Russian",
+  ["Spanish"] = "Spanish",
   ["Thai"] = "Thai",
+  ["Turkish"] = "Turkish",
+  ["Vietnamese"] = "Vietnamese",
 }
 require("import")
 import("android.speech.*")
@@ -226,8 +227,13 @@ end
 
 local function v18()
   local v40 = v36 .. "Translation strings/"
+  local uiName = tostring(settings.currentUILang or "English")
+  if uiName == "pigeon (nigeria)" then
+    uiName = "Pigeon (nigeria)"
+    settings.currentUILang = uiName
+  end
   local text6, v41 = pcall(function()
-    return assert(loadfile(v40 .. settings.currentUILang .. ".lua"))()
+    return assert(loadfile(v40 .. uiName .. ".lua"))()
   end)
   if text6 and type(v41) == "table" then
     translationStrings = v41
@@ -2383,9 +2389,7 @@ function showFeedbackUISettingsDialog()
     table.insert(langList, k)
   end
   table.sort(langList, function(a, b)
-    if a == "English (Default)" then return true end
-    if b == "English (Default)" then return false end
-    return a < b
+    return string.lower(a) < string.lower(b)
   end)
   local layout = {
     ScrollView,
@@ -2455,8 +2459,8 @@ function showFeedbackUISettingsDialog()
   })
 end
 
-local PLUGIN_VERSION_CODE = 2
-local PLUGIN_VERSION_NAME = "1.1"
+local PLUGIN_VERSION_CODE = 3
+local PLUGIN_VERSION_NAME = "1.2"
 local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 local updateDlg = nil
 
@@ -2661,7 +2665,13 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
             end)
           end, function(ok, msg)
             pcall(function()
-              if updater_status_text then updater_status_text.setText(tostring(msg)) end
+              if updater_status_text then
+                if ok then
+                  updater_status_text.setText(t("Update installed successfully! Tap Restart Plugin to load the new version.") .. " (v" .. tostring(activeManifest.version or PLUGIN_VERSION_NAME) .. ")")
+                else
+                  updater_status_text.setText(t("Update failed") .. ": " .. tostring(msg))
+                end
+              end
               if updater_install_btn then
                 if ok then
                   updater_install_btn.setVisibility(View.GONE)
@@ -2669,14 +2679,43 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
                   updater_install_btn.setEnabled(true)
                 end
               end
+              if updater_restart_btn then
+                updater_restart_btn.setVisibility(ok and View.VISIBLE or View.GONE)
+              end
               if ok and update_available_banner then
                 update_available_banner.setVisibility(View.GONE)
               end
             end)
             if ok then
-              service.speak(t("Update installed successfully. Please reopen Quick AI Dictation."))
+              service.speak(t("Update installed successfully! Tap Restart Plugin to load the new version."))
             else
               service.speak(t("Update failed") .. ": " .. tostring(msg))
+            end
+          end)
+        end,
+      },
+      {
+        Button,
+        id = "updater_restart_btn",
+        text = t("Restart Plugin"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#2563EB",
+        textColor = "#FFFFFF",
+        padding = "12dp",
+        allCaps = false,
+        visibility = View.GONE,
+        onClick = function()
+          vibrate()
+          service.speak(t("Restarting Quick AI Dictation..."))
+          dismissOpenDialogs()
+          task(180, function()
+            _G.__QAD_RESTART_TO_SETTINGS = true
+            translationStrings = nil
+            local okReload = pcall(dofile, v36 .. "main.lua")
+            if not okReload then
+              _G.__QAD_RESTART_TO_SETTINGS = nil
+              service.speak(t("Please reopen Quick AI Dictation to finish updating."))
             end
           end)
         end,
@@ -4152,6 +4191,16 @@ local okNet, isNetConnected = pcall(function()
 end)
 if okNet and isNetConnected == false and settings.useAIMode then
   settings.useAIMode = false
+end
+if _G.__QAD_RESTART_TO_SETTINGS then
+  _G.__QAD_RESTART_TO_SETTINGS = nil
+  v20()
+  if settings.playSettingsSound then
+    PlaySound("S M.mp3")
+  end
+  service.postSpeak(200, t("Quick AI Dictation restarted"))
+  showSettings()
+  return true
 end
 v20()
 v33 = checkOpeningConfiguration()

@@ -28,21 +28,8 @@ function getOrderedLangs()
   table.sort(v8, function(arg, arg2)
     return string.lower(arg) < string.lower(arg2)
   end)
-  local v9 = {}
-  local v10 = {}
-  for v14, v15 in ipairs(v8) do
-    v5 = string.lower(v15):match("^english")
-    if v5 then
-      table.insert(v9, v15)
-    else
-      table.insert(v10, v15)
-    end
-  end
-  for v14, v15 in ipairs(v9) do
-    table.insert(tbl, v15)
-  end
-  for v14, v15 in ipairs(v10) do
-    table.insert(tbl, v15)
+  for _, langName in ipairs(v8) do
+    table.insert(tbl, langName)
   end
   return tbl
 end

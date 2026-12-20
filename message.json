@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.1",
-  "updated_at": "2026-12-20T10:47:16Z",
-  "message": "Quick AI Dictation v1.1 is now live!\n\nHighlights:\n1. Default AI Provider upgraded to Quick Dictate Pro with automatic failover.\n2. Custom API now supports Secondary Fallback and auto-fallback to Quick Dictate Pro.\n3. New Customize Action Menu and One-Tap Auto Updater with What's New inside Tools.\n4. Crisp voice typing without Markdown star symbols and full Android stability hardening.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.2",
+  "updated_at": "2026-12-20T11:10:43Z",
+  "message": "Quick AI Dictation v1.2 is now live!\n\nHighlights:\n1. Added Nepali UI language and completed translations across all 17 UI languages.\n2. Alphabetical A-Z ordering for UI and speech languages.\n3. Added one-tap Restart Plugin button after successful updates.\n4. Quick Dictate Pro multi-endpoint AI failover and Custom API fallback.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }
