@@ -1,0 +1,317 @@
+local MAX_DICTATION_HISTORY = 25
+
+historyDlg = nil
+historyItemDlg = nil
+historyClearConfirmDlg = nil
+
+local function getHistoryFilePath(forWrite)
+  local primary = tostring(dataDir or "") .. "dictation_history.json"
+  local fallback = tostring(pluginDir or "") .. "dictation_history.json"
+  if not forWrite then
+    local f1 = io.open(primary, "r")
+    if f1 then
+      f1:close()
+      return primary
+    end
+    local f2 = io.open(fallback, "r")
+    if f2 then
+      f2:close()
+      return fallback
+    end
+    return primary
+  end
+  return primary, fallback
+end
+
+function loadDictationHistory()
+  local path = getHistoryFilePath(false)
+  local f = io.open(path, "r")
+  if not f then
+    return {}
+  end
+  local raw = f:read("*all") or ""
+  f:close()
+  if trim(raw) == "" then
+    return {}
+  end
+  local ok, dec = pcall(cjson.decode, raw)
+  if not ok or type(dec) ~= "table" then
+    return {}
+  end
+  local items = {}
+  for _, entry in ipairs(dec) do
+    if type(entry) == "table" and trim(entry.outputText or "") ~= "" then
+      table.insert(items, entry)
+    end
+  end
+  return items
+end
+
+function saveDictationHistoryList(list)
+  local primary, fallback = getHistoryFilePath(true)
+  local okEnc, encoded = pcall(cjson.encode, list or {})
+  if not okEnc or not encoded then
+    return false
+  end
+  if type(ensureDirExists) == "function" and dataDir then
+    ensureDirExists(dataDir)
+  end
+  local f = io.open(primary, "w")
+  if not f and fallback and fallback ~= primary then
+    f = io.open(fallback, "w")
+  end
+  if not f then
+    return false
+  end
+  f:write(encoded)
+  f:close()
+  return true
+end
+
+function recordDictationHistory(rawText, outputText, styleId, translated)
+  local outClean = trim(tostring(outputText or ""))
+  local rawClean = trim(tostring(rawText or ""))
+  if outClean == "" then
+    return
+  end
+  if rawClean == "" then
+    rawClean = outClean
+  end
+  local items = loadDictationHistory()
+  local normStyle = (type(normalizeTextStyle) == "function" and normalizeTextStyle(styleId or "normal")) or tostring(styleId or "normal")
+  if items[1] and items[1].rawText == rawClean and items[1].outputText == outClean and items[1].styleId == normStyle then
+    return
+  end
+  local newEntry = {
+    timestamp = os.date("%d/%m %H:%M"),
+    rawText = rawClean,
+    outputText = outClean,
+    styleId = normStyle,
+    translated = (translated == true),
+  }
+  table.insert(items, 1, newEntry)
+  while #items > MAX_DICTATION_HISTORY do
+    table.remove(items)
+  end
+  saveDictationHistoryList(items)
+end
+
+local function insertHistoryTextSafely(txt, spokenConfirm)
+  local okNode, ed = pcall(function() return service.getEditText() end)
+  if okNode and ed then
+    local okIns = pcall(function()
+      service.insert(ed, txt)
+    end)
+    if okIns then
+      service.speak(spokenConfirm or t("Text inserted"))
+      if type(speakText) == "function" then
+        speakText(txt)
+      end
+      return true
+    end
+  end
+  pcall(function() service.copy(txt) end)
+  service.speak(t("Text copied to clipboard because text box is not available"))
+  return false
+end
+
+function showHistoryDialog()
+  if historyDlg then
+    pcall(function() historyDlg.dismiss() end)
+    historyDlg = nil
+  end
+  local items = loadDictationHistory()
+  local rows = {}
+  for idx, item in ipairs(items) do
+    local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "Normal")
+    local preview = tostring(item.outputText or ""):gsub("[\r\n]+", " ")
+    if #preview > 60 then
+      preview = preview:sub(1, 60) .. "..."
+    end
+    table.insert(rows, idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview)
+  end
+  if #rows == 0 then
+    table.insert(rows, t("No dictation history yet"))
+  end
+
+  historyDlg = dlgCreate(t("Dictation History & Undo"), {
+    LinearLayout,
+    orientation = LinearLayout.VERTICAL,
+    layout_width = "fill",
+    layout_height = "fill",
+    backgroundColor = "#0F172A",
+    padding = "12dp",
+    {
+      TextView,
+      text = t("Tap any entry to re-insert, undo to raw spoken text, or re-style."),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textColor = "#CBD5E1",
+      textSize = 13,
+      padding = "8dp",
+    },
+    {
+      ListView,
+      id = "history_listview",
+      layout_width = "fill",
+      layout_height = "0dp",
+      layout_weight = 1,
+      backgroundColor = "#FFFFFF",
+    },
+    {
+      LinearLayout,
+      orientation = LinearLayout.HORIZONTAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      layout_marginTop = "8dp",
+      btn(t("Clear History"), "#DC2626", function()
+        vibrate()
+        if #items == 0 then
+          service.speak(t("No dictation history yet"))
+          return
+        end
+        if historyClearConfirmDlg then
+          pcall(function() historyClearConfirmDlg.dismiss() end)
+          historyClearConfirmDlg = nil
+        end
+        historyClearConfirmDlg = dlgCreate(t("Confirm Clear"), {
+          LinearLayout,
+          orientation = LinearLayout.VERTICAL,
+          layout_width = "fill",
+          layout_height = "wrap_content",
+          backgroundColor = "#0F172A",
+          padding = "16dp",
+          {
+            TextView,
+            text = t("Are you sure you want to clear all dictation history?"),
+            layout_width = "fill",
+            layout_height = "wrap_content",
+            textColor = "#F8FAFC",
+            textSize = 14,
+            padding = "10dp",
+          },
+          {
+            LinearLayout,
+            orientation = LinearLayout.HORIZONTAL,
+            layout_width = "fill",
+            layout_height = "wrap_content",
+            btn(t("Yes"), "#DC2626", function()
+              vibrate()
+              saveDictationHistoryList({})
+              if historyClearConfirmDlg then
+                pcall(function() historyClearConfirmDlg.dismiss() end)
+                historyClearConfirmDlg = nil
+              end
+              service.speak(t("History cleared"))
+              showHistoryDialog()
+            end, 1),
+            btn(t("No"), "#475569", function()
+              vibrate()
+              if historyClearConfirmDlg then
+                pcall(function() historyClearConfirmDlg.dismiss() end)
+                historyClearConfirmDlg = nil
+              end
+            end, 1),
+          },
+        })
+      end, 1),
+      btn(t("Back"), "#475569", function()
+        vibrate()
+        if historyDlg then
+          pcall(function() historyDlg.dismiss() end)
+          historyDlg = nil
+        end
+      end, 1),
+    },
+  })
+
+  pcall(function()
+    if history_listview then
+      history_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, rows))
+      if #items > 0 then
+        history_listview.setOnItemClickListener({
+          onItemClick = function(_, _, pos, _)
+            local item = items[pos + 1]
+            if not item then return end
+            vibrate()
+            if historyItemDlg then
+              pcall(function() historyItemDlg.dismiss() end)
+              historyItemDlg = nil
+            end
+            local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "Normal")
+            local infoText = t("Style") .. ": " .. sLabel
+              .. "\n" .. t("Enhanced Text") .. ":\n" .. tostring(item.outputText or "")
+              .. "\n\n" .. t("Raw Spoken Text") .. ":\n" .. tostring(item.rawText or "")
+
+            historyItemDlg = dlgCreate(tostring(item.timestamp or t("Dictation History")), {
+              ScrollView,
+              layout_width = "fill",
+              layout_height = "fill",
+              backgroundColor = "#0F172A",
+              {
+                LinearLayout,
+                orientation = LinearLayout.VERTICAL,
+                layout_width = "fill",
+                layout_height = "wrap_content",
+                padding = "14dp",
+                {
+                  TextView,
+                  text = infoText,
+                  layout_width = "fill",
+                  layout_height = "wrap_content",
+                  textColor = "#F8FAFC",
+                  backgroundColor = "#1E293B",
+                  padding = "12dp",
+                  textSize = 14,
+                  singleLine = false,
+                },
+                btn(t("Insert Enhanced Text"), "#16A34A", function()
+                  vibrate()
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
+                  insertHistoryTextSafely(item.outputText, t("Text inserted"))
+                end),
+                btn(t("Undo (Insert Raw Text)"), "#D97706", function()
+                  vibrate()
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
+                  insertHistoryTextSafely(item.rawText, t("Raw text inserted"))
+                end),
+                btn(t("Re-style With Another Style"), "#7C3AED", function()
+                  vibrate()
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
+                  if type(showTextStyleDialog) == "function" then
+                    showTextStyleDialog(function()
+                      if type(processTextWithAI) == "function" then
+                        local tLang = (item.translated and settings.selectedTargetLanguage) or (settings.translateText and settings.selectedTargetLanguage) or nil
+                        processTextWithAI(item.rawText, "", tLang, { rawOriginal = item.rawText })
+                      end
+                    end)
+                  end
+                end),
+                btn(t("Copy Output"), "#0284C7", function()
+                  vibrate()
+                  pcall(function() service.copy(item.outputText) end)
+                  service.speak(t("Copied response to jieshuo clipboard."))
+                end),
+                btn(t("Delete"), "#DC2626", function()
+                  vibrate()
+                  table.remove(items, pos + 1)
+                  saveDictationHistoryList(items)
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  service.speak(t("Entry deleted"))
+                  showHistoryDialog()
+                end),
+                btn(t("Back"), "#475569", function()
+                  vibrate()
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                end),
+              },
+            })
+          end,
+        })
+      end
+    end
+  end)
+end

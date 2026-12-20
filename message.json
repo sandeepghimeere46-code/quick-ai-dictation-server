@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.3",
-  "updated_at": "2026-12-20T11:26:58Z",
-  "message": "Quick AI Dictation v1.3 is now available!\n\nWhat's New:\n1. 21 new AI text styles plus Custom Style with searchable A-Z picker.\n2. Added Check for Updates & Change Text Style directly inside Customize Action Menu.\n3. Added Smart Emoji Guard for Formal, Academic & Objective writing plus Chat style option.\n4. Nepali UI and all 17 languages complete.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.4",
+  "updated_at": "2026-12-20T12:05:07Z",
+  "message": "Quick AI Dictation v1.4 is now available!\n\nWhat's New:\n1. Dictation History & Undo (last 25 entries, Re-insert, Undo to raw spoken text, Re-style).\n2. Multi-turn Chat with AI + Insert into Text Box & Clear Chat.\n3. Saved Custom Styles Library & 1-Tap Quick Presets.\n4. 25s AI Timeout Watchdog, Safe Enhance Text, Specific Speech Errors, and Silence Timeout setting.\n5. Modular Lua plugins, Auto-Backup before updates, Share Backup, and 17 complete languages.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }

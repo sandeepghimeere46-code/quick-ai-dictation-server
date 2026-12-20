@@ -17,6 +17,7 @@ uiLanguages = {
   ["Turkish"] = "Turkish",
   ["Vietnamese"] = "Vietnamese",
 }
+
 require("import")
 import("android.speech.*")
 import("android.speech.tts.*")
@@ -31,157 +32,31 @@ import("java.io.*")
 import("java.util.Locale")
 import("android.hardware.*")
 import("android.os.PowerManager")
-local tbl3 = this
-if not tbl3 then
-  tbl3 = service
-end
-context = tbl3
-tbl3 = context.getSharedPreferences("quick_ai_dictation_prefs", Context.MODE_PRIVATE)
-local v27 = tbl3.edit()
-local v36 = (package.searchpath("main", package.path) or ""):match("(.*)main%.lua") or "/sdcard/解说/Plugins/Quick AI Dictation/"
-local text4 = "/storage/emulated/0/Download/Quick AI Dictation/"
-languageCodes = dofile(v36 .. "lang.lua")
-dofile(v36 .. "c_w_a.lua")
-dofile(v36 .. "l_l.lua")
-dofile(v36 .. "devs.lua")
-local DEFAULT_PROVIDER_NAME = "Quick Dictate Pro"
-local DEFAULT_AI_MODELS = {
-  "Quick Dictate Pro",
-  "Quick Dictate Pro (Fast)",
-  "Quick Dictate Pro (Smart)",
-}
 
-local function isDefaultAIModelValid(name)
-  for _, m in ipairs(DEFAULT_AI_MODELS) do
-    if m == name then
-      return true
-    end
-  end
-  return false
-end
+context = this or service
+local prefs = context.getSharedPreferences("quick_ai_dictation_prefs", Context.MODE_PRIVATE)
+local prefsEditor = prefs.edit()
 
-local function normalizeDefaultAIModel(name)
-  local trimmed = tostring(name or ""):match("^%s*(.-)%s*$")
-  if isDefaultAIModelValid(trimmed) then
-    return trimmed
-  end
-  return DEFAULT_PROVIDER_NAME
-end
+pluginDir = (package.searchpath("main", package.path) or ""):match("(.*)main%.lua") or "/sdcard/解说/Plugins/Quick AI Dictation/"
+dataDir = "/storage/emulated/0/Download/Quick AI Dictation/"
 
-local function getAIModelOptions()
-  return DEFAULT_AI_MODELS
-end
-
-local v37 = {
-  selectedLanguage = tbl3.getString("selected_language", "English (United States)"),
-  selectedTargetLanguage = tbl3.getString("selected_target_language", "English (United States)"),
-  selectedModel = normalizeDefaultAIModel(tbl3.getString("selected_model", DEFAULT_PROVIDER_NAME)),
-  copyToClipboard = tbl3.getBoolean("copy_to_clipboard", false),
-  useAIMode = tbl3.getBoolean("use_ai_mode", true),
-  addEmoji = tbl3.getBoolean("add_emoji", true),
-  selectiveEmojiMode = tbl3.getBoolean("selective_emoji_mode", false),
-  playSound = tbl3.getBoolean("play_sound", true),
-  vibrateOnStartEnd = tbl3.getBoolean("vibrate_on_start_end", true),
-  translateText = tbl3.getBoolean("translate_text", false),
-  selectedMode = tbl3.getString("selected_mode", "normal"),
-  customStylePrompt = tbl3.getString("custom_style_prompt", ""),
-  recentTextStyles = tbl3.getString("recent_text_styles", ""),
-  applyStyleInChat = tbl3.getBoolean("apply_style_in_chat", false),
-  smartEmojiGuard = tbl3.getBoolean("smart_emoji_guard", true),
-  useContinuousVoiceDictation = tbl3.getBoolean("use_continuous_voice_dictation", false),
-  useCustomMode = tbl3.getBoolean("use_custom_mode", false),
-  provideContextForAI = tbl3.getBoolean("provide_context_for_ai", false),
-  announceTTS = tbl3.getBoolean("announce_tts", true),
-  useCustomAPI = tbl3.getBoolean("use_custom_api", false),
-  customBaseUrl = tbl3.getString("custom_base_url", ""),
-  customApiKey = tbl3.getString("custom_api_key", tbl3.getString("custom_gemini_api", "")),
-  customModel = tbl3.getString("custom_model", "gpt-4o-mini"),
-  customFallbackBaseUrl = tbl3.getString("custom_fallback_base_url", ""),
-  customFallbackApiKey = tbl3.getString("custom_fallback_api_key", ""),
-  customFallbackModel = tbl3.getString("custom_fallback_model", "gpt-4o-mini"),
-  fallbackToDefaultAI = tbl3.getBoolean("fallback_to_default_ai", true),
-  currentUILang = tbl3.getString("selected_ui_language", "English"),
-  openingConfiguration = tbl3.getString("opening_configuration", "text_box_not_available"),
-  playSettingsSound = tbl3.getBoolean("play_settings_sound", true),
-  customActionMenuJson = tbl3.getString("custom_action_menu_json", ""),
-  autoCheckUpdates = tbl3.getBoolean("auto_check_updates", true),
-}
-local text = false
-v37.autoCopyWhenTextBoxUnavailable = tbl3.getBoolean("auto_copy_when_textbox_unavailable", false)
-settings = v37
-local oc = settings.openingConfiguration
-if oc:find(",") or oc == "apply_for_all" or oc == "always_show_options_menu" then
-  settings.openingConfiguration = "text_box_not_available"
-  save("opening_configuration", settings.openingConfiguration)
-end
-v37 = {}
-v38 = nil
-text5 = nil
-text = nil
-local v = nil
-local v2 = nil
-translationStrings = {}
-maxRecentLanguages = 20
-recentLanguages = {}
-local tbl = nil
-local val = nil
-local tbl2 = nil
-local v3 = nil
-local v4 = nil
-local v5 = nil
-local v6 = nil
-local v7 = nil
-local v8 = nil
-local v9 = nil
-local v10 = nil
-local v11 = nil
-local v12 = nil
-local v13 = nil
-local v14 = nil
-local v15 = nil
-local v16 = nil
-function t(arg, arg2)
-  local v40 = translationStrings
-  if v40 then
-    v40 = translationStrings[arg]
-  end
-  v40 = arg2 or v40
-  if not v40 and not arg2 then
-    v40 = arg
-  end
-  return v40
-end
-
-function speak(arg)
-  service.speak(arg)
-end
-
-function vibrate(arg)
-  pcall(function()
-    local vib = context.getSystemService(Context.VIBRATOR_SERVICE)
-    if vib then
-      vib.vibrate(arg or 40)
-    end
+function getPrefString(key, defaultVal)
+  local ok, res = pcall(function()
+    return prefs.getString(key, defaultVal)
   end)
+  if ok and res ~= nil then
+    return res
+  end
+  return defaultVal
 end
 
-local function ensureDirExists(dirPath)
-  pcall(function()
-    if File then
-      local f = File(dirPath)
-      if f and not f.exists() then
-        f.mkdirs()
-      end
-    end
-  end)
-end
-
-local function releaseWakeLockSafe()
-  pcall(function()
-    if v2 and v2.isHeld and v2.isHeld() then
-      v2.release()
-    end
-  end)
+function save(key, value)
+  if type(value) == "boolean" then
+    prefsEditor.putBoolean(key, value)
+  else
+    prefsEditor.putString(key, tostring(value))
+  end
+  prefsEditor.apply()
 end
 
 function trim(arg)
@@ -200,158 +75,181 @@ end
 
 function urlEncode(arg)
   return tostring(arg):gsub("\n", "\r\n"):gsub("([^%w %-%_%.%~])", function(arg2)
-    local v44, v45
-    v44, v45 = string.byte(arg2)
-    return string.format("%%%02X", v44, v45)
+    local b1, b2 = string.byte(arg2)
+    return string.format("%%%02X", b1, b2)
   end):gsub(" ", "+")
 end
 
-function save(key, value)
-  local v40 = type(value)
-  if v40 == "boolean" then
-    v27.putBoolean(key, value)
-  else
-    v27.putString(key, tostring(value))
+function t(arg, arg2)
+  local val = translationStrings and translationStrings[arg]
+  val = arg2 or val
+  if not val and not arg2 then
+    val = arg
   end
-  v27.apply()
+  return val
+end
+
+function speak(arg)
+  service.speak(arg)
+end
+
+function vibrate(arg)
+  pcall(function()
+    local vib = context.getSystemService(Context.VIBRATOR_SERVICE)
+    if vib then
+      vib.vibrate(arg or 40)
+    end
+  end)
+end
+
+function ensureDirExists(dirPath)
+  pcall(function()
+    if File then
+      local f = File(dirPath)
+      if f and not f.exists() then
+        f.mkdirs()
+      end
+    end
+  end)
 end
 
 function dlgCreate(title, layout2)
-  local v40 = LuaDialog(this)
-  v40.setTitle(title)
-  v40.setView(loadlayout(layout2))
-  v40.show()
-  return v40
+  local d = LuaDialog(this)
+  d.setTitle(title)
+  d.setView(loadlayout(layout2))
+  d.show()
+  return d
 end
 
-local function v17(arg)
+local function speakAndVibrate(arg)
   vibrate(100)
   service.postSpeak(200, arg)
 end
 
-local function v18()
-  local v40 = v36 .. "Translation strings/"
+local DEFAULT_PROVIDER_NAME = "Quick Dictate Pro"
+local DEFAULT_AI_MODELS = {
+  "Quick Dictate Pro",
+  "Quick Dictate Pro (Fast)",
+  "Quick Dictate Pro (Smart)",
+}
+
+local function isDefaultAIModelValid(name)
+  for _, m in ipairs(DEFAULT_AI_MODELS) do
+    if m == name then
+      return true
+    end
+  end
+  return false
+end
+
+local function normalizeDefaultAIModel(name)
+  local trimmed = trim(name or "")
+  if isDefaultAIModelValid(trimmed) then
+    return trimmed
+  end
+  return DEFAULT_PROVIDER_NAME
+end
+
+local function getAIModelOptions()
+  return DEFAULT_AI_MODELS
+end
+
+settings = {
+  selectedLanguage = prefs.getString("selected_language", "English (United States)"),
+  selectedTargetLanguage = prefs.getString("selected_target_language", "English (United States)"),
+  selectedModel = normalizeDefaultAIModel(prefs.getString("selected_model", DEFAULT_PROVIDER_NAME)),
+  copyToClipboard = prefs.getBoolean("copy_to_clipboard", false),
+  useAIMode = prefs.getBoolean("use_ai_mode", true),
+  addEmoji = prefs.getBoolean("add_emoji", true),
+  selectiveEmojiMode = prefs.getBoolean("selective_emoji_mode", false),
+  playSound = prefs.getBoolean("play_sound", true),
+  vibrateOnStartEnd = prefs.getBoolean("vibrate_on_start_end", true),
+  translateText = prefs.getBoolean("translate_text", false),
+  selectedMode = prefs.getString("selected_mode", "normal"),
+  customStylePrompt = prefs.getString("custom_style_prompt", ""),
+  customStylesJson = prefs.getString("custom_styles_json", ""),
+  savedProfilesJson = prefs.getString("saved_profiles_json", ""),
+  recentTextStyles = prefs.getString("recent_text_styles", ""),
+  applyStyleInChat = prefs.getBoolean("apply_style_in_chat", false),
+  smartEmojiGuard = prefs.getBoolean("smart_emoji_guard", true),
+  speechTimeoutMs = tonumber(prefs.getString("speech_timeout_ms", "0")) or 0,
+  useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false),
+  useCustomMode = prefs.getBoolean("use_custom_mode", false),
+  provideContextForAI = prefs.getBoolean("provide_context_for_ai", false),
+  announceTTS = prefs.getBoolean("announce_tts", true),
+  useCustomAPI = prefs.getBoolean("use_custom_api", false),
+  customBaseUrl = prefs.getString("custom_base_url", ""),
+  customApiKey = prefs.getString("custom_api_key", prefs.getString("custom_gemini_api", "")),
+  customModel = prefs.getString("custom_model", "gpt-4o-mini"),
+  customFallbackBaseUrl = prefs.getString("custom_fallback_base_url", ""),
+  customFallbackApiKey = prefs.getString("custom_fallback_api_key", ""),
+  customFallbackModel = prefs.getString("custom_fallback_model", "gpt-4o-mini"),
+  fallbackToDefaultAI = prefs.getBoolean("fallback_to_default_ai", true),
+  currentUILang = prefs.getString("selected_ui_language", "English"),
+  openingConfiguration = prefs.getString("opening_configuration", "text_box_not_available"),
+  playSettingsSound = prefs.getBoolean("play_settings_sound", true),
+  customActionMenuJson = prefs.getString("custom_action_menu_json", ""),
+  autoCheckUpdates = prefs.getBoolean("auto_check_updates", true),
+  autoCopyWhenTextBoxUnavailable = prefs.getBoolean("auto_copy_when_textbox_unavailable", false),
+}
+
+local oc = settings.openingConfiguration
+if oc:find(",") or oc == "apply_for_all" or oc == "always_show_options_menu" then
+  settings.openingConfiguration = "text_box_not_available"
+  save("opening_configuration", settings.openingConfiguration)
+end
+
+local wordDict = {}
+local ttsEngine = nil
+local sensorManager = nil
+local proxSensor = nil
+local proxListener = nil
+local wakeLock = nil
+translationStrings = {}
+maxRecentLanguages = 20
+recentLanguages = {}
+
+local settingsMainDlg = nil
+local actionPickerDlg = nil
+local subSettingsDlg = nil
+local resetConfirmDlg = nil
+local openingConfigDlg = nil
+local customApiDlg = nil
+local contextInputDlg = nil
+local backupDlg = nil
+local addWordDlg = nil
+local wordDictDlg = nil
+local clearWordsConfirmDlg = nil
+local deleteWordConfirmDlg = nil
+local emojiDlg = nil
+local actionMenuDlg = nil
+
+local function releaseWakeLockSafe()
+  pcall(function()
+    if wakeLock and wakeLock.isHeld and wakeLock.isHeld() then
+      wakeLock.release()
+    end
+  end)
+end
+
+local function loadTranslationStrings()
+  local transDir = pluginDir .. "Translation strings/"
   local uiName = tostring(settings.currentUILang or "English")
   if uiName == "pigeon (nigeria)" then
     uiName = "Pigeon (nigeria)"
     settings.currentUILang = uiName
   end
-  local text6, v41 = pcall(function()
-    return assert(loadfile(v40 .. uiName .. ".lua"))()
+  local okLoad, tableData = pcall(function()
+    return assert(loadfile(transDir .. uiName .. ".lua"))()
   end)
-  if text6 and type(v41) == "table" then
-    translationStrings = v41
+  if okLoad and type(tableData) == "table" then
+    translationStrings = tableData
   else
     translationStrings = {}
   end
 end
 
-v18()
-function initWakeLock()
-  pcall(function()
-    if not v2 then
-      local pm = context.getSystemService(Context.POWER_SERVICE)
-      if pm then
-        v2 = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "SpeechRecognition")
-      end
-    end
-  end)
-end
-
-local function acquireWakeLockSafe()
-  initWakeLock()
-  pcall(function()
-    if v2 and v2.isHeld and not v2.isHeld() then
-      v2.acquire()
-    end
-  end)
-end
-
-function setUILanguage(arg)
-  local v40 = settings
-  v40.currentUILang = arg
-  v18()
-  save("selected_ui_language", arg)
-end
-
-local function v19()
-  pcall(function()
-    if not text5 then
-      text5 = context.getSystemService(Context.SENSOR_SERVICE)
-      if text5 then
-        text = text5.getDefaultSensor(Sensor.TYPE_PROXIMITY)
-      end
-      if text then
-        v = luajava.createProxy("android.hardware.SensorEventListener", {
-          onSensorChanged = function(arg)
-            pcall(function()
-              if arg.sensor.getType() == Sensor.TYPE_PROXIMITY and arg.values[0] < text.getMaximumRange() and v38 then
-                v38.stop()
-              end
-            end)
-          end,
-          onAccuracyChanged = function(arg, arg2)
-          end,
-        })
-      end
-    end
-  end)
-end
-
-function updateTTS()
-  if v38 then
-    local langName = (settings.translateText and settings.selectedTargetLanguage) or settings.selectedLanguage
-    local code = languageCodes[langName]
-    if code then
-      local lang, country = code:match("([^-]+)-?([^-]*)")
-      local loc = (country and country ~= "") and Locale(lang, country) or Locale(lang)
-      v38.setLanguage(loc)
-    end
-  end
-end
-
-local function v20()
-  if not v38 then
-    v38 = TextToSpeech(context, luajava.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {
-      onInit = function(status)
-        local v45 = TextToSpeech.SUCCESS
-        if status == v45 then
-          updateTTS()
-          v38.setSpeechRate(1.0)
-          v38.setPitch(1.0)
-        end
-      end,
-    }))
-  end
-  v19()
-end
-
-function speakText(msg)
-  if settings.announceTTS and v38 and msg and msg ~= "" then
-    pcall(function()
-      if text5 and text and v then
-        text5.registerListener(v, text, SensorManager.SENSOR_DELAY_NORMAL)
-      end
-      v38.speak(tostring(msg), TextToSpeech.QUEUE_FLUSH, nil)
-    end)
-  end
-end
-
-local function v21()
-  if text5 then
-    if v then
-      text5.unregisterListener(v)
-    end
-  end
-end
-
-function getActiveAIModelName()
-  if settings.useCustomAPI then
-    local m = trim(settings.customModel or "")
-    return (m ~= "" and m) or "gpt-4o-mini"
-  end
-  return normalizeDefaultAIModel(settings.selectedModel)
-end
+loadTranslationStrings()
 
 function stripMarkdownSymbols(text)
   if not text or text == "" then
@@ -368,6 +266,118 @@ function stripMarkdownSymbols(text)
   out = out:gsub("~~(.-)~~", "%1")
   out = out:gsub("%*", "")
   return trim(out)
+end
+
+languageCodes = dofile(pluginDir .. "lang.lua")
+dofile(pluginDir .. "c_w_a.lua")
+dofile(pluginDir .. "l_l.lua")
+dofile(pluginDir .. "devs.lua")
+dofile(pluginDir .. "text_styles.lua")
+dofile(pluginDir .. "history.lua")
+dofile(pluginDir .. "updater.lua")
+
+settings.selectedMode = normalizeTextStyle(settings.selectedMode)
+
+function initWakeLock()
+  pcall(function()
+    if not wakeLock then
+      local pm = context.getSystemService(Context.POWER_SERVICE)
+      if pm then
+        wakeLock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "SpeechRecognition")
+      end
+    end
+  end)
+end
+
+local function acquireWakeLockSafe()
+  initWakeLock()
+  pcall(function()
+    if wakeLock and wakeLock.isHeld and not wakeLock.isHeld() then
+      wakeLock.acquire()
+    end
+  end)
+end
+
+function setUILanguage(arg)
+  settings.currentUILang = arg
+  loadTranslationStrings()
+  save("selected_ui_language", arg)
+end
+
+local function initProximitySensor()
+  pcall(function()
+    if not sensorManager then
+      sensorManager = context.getSystemService(Context.SENSOR_SERVICE)
+      if sensorManager then
+        proxSensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+      end
+      if proxSensor then
+        proxListener = luajava.createProxy("android.hardware.SensorEventListener", {
+          onSensorChanged = function(arg)
+            pcall(function()
+              if arg.sensor.getType() == Sensor.TYPE_PROXIMITY and arg.values[0] < proxSensor.getMaximumRange() and ttsEngine then
+                ttsEngine.stop()
+              end
+            end)
+          end,
+          onAccuracyChanged = function(_, _)
+          end,
+        })
+      end
+    end
+  end)
+end
+
+function updateTTS()
+  if ttsEngine then
+    local langName = (settings.translateText and settings.selectedTargetLanguage) or settings.selectedLanguage
+    local code = languageCodes[langName]
+    if code then
+      local lang, country = code:match("([^-]+)-?([^-]*)")
+      local loc = (country and country ~= "") and Locale(lang, country) or Locale(lang)
+      ttsEngine.setLanguage(loc)
+    end
+  end
+end
+
+local function initTTS()
+  if not ttsEngine then
+    ttsEngine = TextToSpeech(context, luajava.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {
+      onInit = function(status)
+        if status == TextToSpeech.SUCCESS then
+          updateTTS()
+          ttsEngine.setSpeechRate(1.0)
+          ttsEngine.setPitch(1.0)
+        end
+      end,
+    }))
+  end
+  initProximitySensor()
+end
+
+function speakText(msg)
+  if settings.announceTTS and ttsEngine and msg and msg ~= "" then
+    pcall(function()
+      if sensorManager and proxSensor and proxListener then
+        sensorManager.registerListener(proxListener, proxSensor, SensorManager.SENSOR_DELAY_NORMAL)
+      end
+      ttsEngine.speak(tostring(msg), TextToSpeech.QUEUE_FLUSH, nil)
+    end)
+  end
+end
+
+local function unregisterProximitySensor()
+  if sensorManager and proxListener then
+    sensorManager.unregisterListener(proxListener)
+  end
+end
+
+function getActiveAIModelName()
+  if settings.useCustomAPI then
+    local m = trim(settings.customModel or "")
+    return (m ~= "" and m) or "gpt-4o-mini"
+  end
+  return normalizeDefaultAIModel(settings.selectedModel)
 end
 
 function extractUnifiedReply(bodyStr, fallbackModel)
@@ -500,6 +510,44 @@ local DEFAULT_FAILOVER_ENDPOINTS = {
   },
 }
 
+local function wrapTimeoutCallbacks(timeoutMs, onSuccess, onError)
+  local settled = false
+  local guardTimer = nil
+  local function stopTimer()
+    if guardTimer then
+      pcall(function() guardTimer.stop() end)
+      guardTimer = nil
+    end
+  end
+  if Ticker and timeoutMs and timeoutMs > 0 then
+    pcall(function()
+      guardTimer = Ticker()
+      guardTimer.Period = timeoutMs
+      guardTimer.onTick = function()
+        stopTimer()
+        if not settled then
+          settled = true
+          if onError then onError(408, "Request timed out") end
+        end
+      end
+      guardTimer.start()
+    end)
+  end
+  local safeSuccess = function(...)
+    stopTimer()
+    if settled then return end
+    settled = true
+    if onSuccess then onSuccess(...) end
+  end
+  local safeError = function(...)
+    stopTimer()
+    if settled then return end
+    settled = true
+    if onError then onError(...) end
+  end
+  return safeSuccess, safeError
+end
+
 local function buildResponseHandler(requestedModel, onSuccess, onError)
   return function(code, body)
     if code == 200 and body and trim(body) ~= "" then
@@ -527,7 +575,8 @@ function dispatchSingleCustomEndpoint(baseUrl, apiKey, modelName, promptText, on
     if onError then onError(0, "Base URL empty") end
     return
   end
-  local handleResponse = buildResponseHandler(requestedModel, onSuccess, onError)
+  local safeSuccess, safeError = wrapTimeoutCallbacks(25000, onSuccess, onError)
+  local handleResponse = buildResponseHandler(requestedModel, safeSuccess, safeError)
   local headers = { ["Content-Type"] = "application/json" }
 
   if url:find("generativelanguage%.googleapis%.com") or url:find(":generateContent") then
@@ -606,31 +655,31 @@ function dispatchDefaultFailover(selectedModeName, promptText, onSuccess, onErro
     end
     local payload = cjson.encode(payloadTbl)
 
-    local function onFailNode(code, errMsg)
+    local safeSuccess, safeFail = wrapTimeoutCallbacks(22000, onSuccess, function(code, errMsg)
       lastCode = code or 0
       lastErr = errMsg or ("HTTP " .. tostring(code))
       tryIndex(idx + 1)
-    end
+    end)
 
     local function handleNode(code, body)
       if code == 200 and body and trim(body) ~= "" then
         local txt, _, errMsg = extractUnifiedReply(body, activeLabel)
         if txt and txt ~= "" then
-          onSuccess(txt, activeLabel)
+          safeSuccess(txt, activeLabel)
           return
         end
-        onFailNode(code, errMsg or "Empty reply")
+        safeFail(code, errMsg or "Empty reply")
         return
       end
       local _, _, errMsg = extractUnifiedReply(body or "", activeLabel)
-      onFailNode(code, errMsg or ("HTTP " .. tostring(code)))
+      safeFail(code, errMsg or ("HTTP " .. tostring(code)))
     end
 
     Http.post(ep.url, payload, headers, function(code, body)
       if code == 200 and body and trim(body) ~= "" then
         local txt = extractUnifiedReply(body, activeLabel)
         if txt and txt ~= "" then
-          onSuccess(txt, activeLabel)
+          safeSuccess(txt, activeLabel)
           return
         end
       end
@@ -684,9 +733,25 @@ function refreshDefaultAIModels(onDone)
   local models = getAIModelOptions()
   local pending = #DEFAULT_FAILOVER_ENDPOINTS
   local healthy = 0
+  local reported = false
   if pending == 0 then
     if onDone then onDone(true, models, DEFAULT_PROVIDER_NAME, 0, 0) end
     return
+  end
+  local guardTimer = nil
+  if Ticker then
+    pcall(function()
+      guardTimer = Ticker()
+      guardTimer.Period = 15000
+      guardTimer.onTick = function()
+        pcall(function() guardTimer.stop() end)
+        if not reported then
+          reported = true
+          if onDone then onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, #DEFAULT_FAILOVER_ENDPOINTS) end
+        end
+      end
+      guardTimer.start()
+    end)
   end
   for _, ep in ipairs(DEFAULT_FAILOVER_ENDPOINTS) do
     local payloadTbl = {
@@ -697,6 +762,7 @@ function refreshDefaultAIModels(onDone)
     end
     local payload = cjson.encode(payloadTbl)
     Http.post(ep.url, payload, { ["Content-Type"] = "application/json" }, function(code, body)
+      if reported then return end
       if code == 200 and body and trim(body) ~= "" then
         local txt = extractUnifiedReply(body, DEFAULT_PROVIDER_NAME)
         if txt and txt ~= "" then
@@ -704,8 +770,12 @@ function refreshDefaultAIModels(onDone)
         end
       end
       pending = pending - 1
-      if pending == 0 and onDone then
-        onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, #DEFAULT_FAILOVER_ENDPOINTS)
+      if pending == 0 and not reported then
+        reported = true
+        if guardTimer then pcall(function() guardTimer.stop() end) end
+        if onDone then
+          onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, #DEFAULT_FAILOVER_ENDPOINTS)
+        end
       end
     end)
   end
@@ -715,7 +785,7 @@ function filterAIResponse(arg)
   if not arg or arg == "" then
     return arg
   end
-  for v40, v41 in ipairs({
+  for _, pattern in ipairs({
     "^[Hh]ere is the enhanced text:?%s*",
     "^[Hh]ere's the enhanced text:?%s*",
     "^[Hh]ere is the refined text:?%s*",
@@ -755,84 +825,68 @@ function filterAIResponse(arg)
     "^[Ee]nhancement:?%s*",
     "^[Rr]efinement:?%s*",
   }) do
-    arg = arg:gsub(v41, "")
+    arg = arg:gsub(pattern, "")
   end
   return stripMarkdownSymbols(arg)
 end
 
 function extractEmojis(arg)
-  local v41, v42, v43, v44
   if not arg then
     return {}
   end
-  local tbl4 = {}
-  local val3 = 1
-  while true do
-    v41 = #arg
-    if not (val3 <= v41) then
-      break
-    end
-    v42 = arg
-    v43 = val3
-    v41 = arg.byte(v42, v43)
-    if v41 then
-      if 240 <= v41 and v41 <= 244 then
-        v42 = arg:sub(val3, val3 + 3)
-        if #v42 == 4 then
-          table.insert(tbl4, v42)
-          val3 = val3 + 4
+  local emojis = {}
+  local idx = 1
+  local len = #arg
+  while idx <= len do
+    local b = arg:byte(idx)
+    if b then
+      if 240 <= b and b <= 244 then
+        local chunk = arg:sub(idx, idx + 3)
+        if #chunk == 4 then
+          table.insert(emojis, chunk)
+          idx = idx + 4
         else
-          val3 = val3 + 1
+          idx = idx + 1
         end
-      elseif 226 <= v41 and v41 <= 239 then
-        v44 = val3
-        v42 = arg:sub(v44, val3 + 2)
-        v43 = #v42
-        if v43 == 3 then
-          v43 = arg:byte(val3 + 1)
-          v44 = arg:byte(val3 + 2)
-          if v43 and v44 and 128 <= v43 and v43 <= 191 and 128 <= v44 and v44 <= 191 then
-            table.insert(tbl4, v42)
+      elseif 226 <= b and b <= 239 then
+        local chunk = arg:sub(idx, idx + 2)
+        if #chunk == 3 then
+          local b2, b3 = arg:byte(idx + 1), arg:byte(idx + 2)
+          if b2 and b3 and 128 <= b2 and b2 <= 191 and 128 <= b3 and b3 <= 191 then
+            table.insert(emojis, chunk)
           end
         end
-        val3 = val3 + 3
+        idx = idx + 3
       else
-        val3 = val3 + 1
+        idx = idx + 1
       end
     else
-      val3 = val3 + 1
+      idx = idx + 1
     end
   end
-  return tbl4
+  return emojis
 end
 
 function showEmojiSelectionDialog(inputText, extra, onDone)
-  local v40
-  local v45 = extractEmojis(inputText)
-  local v46 = #v45
-  if v46 == 0 then
-    v46 = onDone
-    v46(inputText)
-    return
-  end
-  v46 = {}
-  local v47 = {}
-  for v51, v52 in ipairs(v45) do
-    v40 = v47[v52]
-    if not v40 then
-      table.insert(v46, v52)
-      v47[v52] = true
-    end
-  end
-  if #v46 == 0 then
+  local found = extractEmojis(inputText)
+  if #found == 0 then
     onDone(inputText)
     return
   end
-  local v48 = {}
-  for v51, v52 in ipairs(v46) do
-    table.insert(v48, v52)
+  local uniqueEmojis = {}
+  local seen = {}
+  for _, em in ipairs(found) do
+    if not seen[em] then
+      table.insert(uniqueEmojis, em)
+      seen[em] = true
+    end
   end
-  v16 = dlgCreate(t("Emoji Selection"), {
+  if #uniqueEmojis == 0 then
+    onDone(inputText)
+    return
+  end
+
+  emojiDlg = dlgCreate(t("Emoji Selection"), {
     RelativeLayout,
     layout_width = "fill",
     layout_height = "wrap_content",
@@ -855,51 +909,46 @@ function showEmojiSelectionDialog(inputText, extra, onDone)
       layout_height = "wrap_content",
       layout_alignParentBottom = "true",
       btn(t("Apply Selected"), "#2196F3", function()
-        local v54, v56, val6, val7
         vibrate()
-        local v52 = extra
-        local v53 = emoji_listview.getCheckedItemPositions()
-        if v53 then
-          val6 = 0
-          v54 = v53.size() - 1
-          val7 = 1
-          for v59 = val6, v54, val7 do
-            v56 = v53.get(v59)
-            if v56 then
-              v52 = v52 .. (" ") .. v46[v59 + 1]
+        local combined = extra
+        local checked = emoji_listview.getCheckedItemPositions()
+        if checked then
+          for i = 0, checked.size() - 1 do
+            if checked.get(i) then
+              combined = combined .. " " .. uniqueEmojis[i + 1]
             end
           end
         end
-        v16.dismiss()
-        onDone(v52)
+        emojiDlg.dismiss()
+        onDone(combined)
       end, 1),
       btn(t("Keep All"), "#4CAF50", function()
         vibrate()
-        v16.dismiss()
+        emojiDlg.dismiss()
         onDone(inputText)
       end, 1),
       btn(t("Remove All"), "#F44336", function()
         vibrate()
-        v16.dismiss()
+        emojiDlg.dismiss()
         onDone(extra)
       end, 1),
     },
   })
-  emoji_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, v48))
+  emoji_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, uniqueEmojis))
   emoji_listview.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE)
-  local tbl4 = 0
-  local v39 = #v46 - 1
-  v40 = 1
-  for v51 = tbl4, v39, v40 do
-    emoji_listview.setItemChecked(v51, true)
+  for i = 0, #uniqueEmojis - 1 do
+    emoji_listview.setItemChecked(i, true)
   end
 end
 
-local function deliverOutputText(targetNode, outputText)
+function deliverOutputText(targetNode, outputText, clearFirst)
   local nodeToUse = targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
   local inserted = false
   if nodeToUse then
     local okIns = pcall(function()
+      if clearFirst then
+        service.clear(nodeToUse)
+      end
       service.insert(nodeToUse, outputText)
     end)
     inserted = okIns
@@ -916,17 +965,22 @@ local function deliverOutputText(targetNode, outputText)
   return true
 end
 
-function enhanceResult(arg, arg2)
-  if not arg2 then
+function enhanceResult(arg, noProcess, meta)
+  meta = meta or {}
+  if not noProcess then
     arg = filterAIResponse(arg) or ""
     arg = fixPunct(arg)
-    local ed = service.getEditText()
-    local nl = tbl3.getString("new_line_option", "nothing")
+    local ed = meta.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    local nl = prefs.getString("new_line_option", "nothing")
     if nl == "space" then
       arg = arg .. " "
     elseif nl == "new line" then
       arg = arg .. "\n"
     end
+    local rawForHist = meta.rawText or arg
+    local styleUsed = meta.styleId or settings.selectedMode
+    local didTranslate = meta.translated == true
+
     if settings.selectiveEmojiMode and settings.addEmoji and settings.useAIMode then
       local emojis = extractEmojis(arg)
       if #emojis > 0 then
@@ -935,7 +989,10 @@ function enhanceResult(arg, arg2)
           stripped = stripped:gsub(em, "")
         end
         showEmojiSelectionDialog(arg, stripped:gsub("%s+", " "):gsub("^%s*(.-)%s*$", "%1"), function(finalText)
-          if deliverOutputText(ed, finalText) then
+          if type(recordDictationHistory) == "function" then
+            pcall(recordDictationHistory, rawForHist, finalText, styleUsed, didTranslate)
+          end
+          if deliverOutputText(ed, finalText, meta.clearFirst) then
             speakText(finalText)
           end
           releaseWakeLockSafe()
@@ -943,7 +1000,11 @@ function enhanceResult(arg, arg2)
         return
       end
     end
-    if not deliverOutputText(ed, arg) then
+
+    if type(recordDictationHistory) == "function" then
+      pcall(recordDictationHistory, rawForHist, arg, styleUsed, didTranslate)
+    end
+    if not deliverOutputText(ed, arg, meta.clearFirst) then
       releaseWakeLockSafe()
       return
     end
@@ -952,117 +1013,131 @@ function enhanceResult(arg, arg2)
   releaseWakeLockSafe()
 end
 
-local function v22(arg)
+local function escapeLuaPattern(arg)
   return arg:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%1")
 end
 
-local function v23(arg)
-  local flag, v39, v40, v41, v42, v43, v44, v54, v55
+local function applyWordDictionary(arg)
   if not arg or arg == "" then
     return arg
   end
-  for v57, v58 in pairs(v37) do
-    v54 = v22(v57)
-    v55 = arg:lower()
-    v39 = v22(v57:lower())
-    v40 = 1
+  for srcWord, replWord in pairs(wordDict) do
+    local lowerText = arg:lower()
+    local lowerPattern = escapeLuaPattern(srcWord:lower())
+    local pos = 1
     while true do
-      v43 = v39
-      v44 = v40
-      flag = true
-      v41, v42 = v55:find(v43, v44, true)
-      if not v41 then
+      local s, e = lowerText:find(lowerPattern, pos, true)
+      if not s then
         break
       end
-      v43 = arg:sub(v41, v42)
-      arg = arg:sub(1, v41 - 1) .. v58 .. arg:sub(v42 + 1)
-      v55 = arg:lower()
-      v40 = v41 + string.len(v58)
+      arg = arg:sub(1, s - 1) .. replWord .. arg:sub(e + 1)
+      lowerText = arg:lower()
+      pos = s + string.len(replWord)
     end
   end
   return arg
 end
 
-local function v24(arg, arg2, arg3)
-  local v44, text9, v45, text10, v39, v46
-  if not arg or arg == "" then
-    text9 = "Error! No text to enhance."
-    service.speak(t(text9))
+function processTextWithAI(inputText, contextText, targetLang, opts)
+  opts = opts or {}
+  if not inputText or inputText == "" then
+    service.speak(t("Error! No text to enhance."))
     return
   end
-  arg = arg:gsub("^%l", string.upper)
-  arg = fixPunct(arg)
-  arg = v23(arg)
-  local v43 = 0
-  v44, text9, v45 = arg:gmatch("%S+")
-  for v47 in v44, text9, v45 do
-    v43 = v43 + 1
+  local rawOriginal = opts.rawOriginal or inputText
+  local processed = inputText:gsub("^%l", string.upper)
+  processed = fixPunct(processed)
+  processed = applyWordDictionary(processed)
+
+  local wordCount = 0
+  for _ in processed:gmatch("%S+") do
+    wordCount = wordCount + 1
   end
-  if v43 == 1 and normalizeTextStyle(settings.selectedMode) == "normal" then
-    v44 = settings.translateText
-    if not v44 then
-      v44 = service.getEditText()
-      if not v44 then
-        text9 = settings
-        text9 = text9.autoCopyWhenTextBoxUnavailable
-        if text9 then
-          text9 = service
-          text9 = text9.copy
-          v45 = arg
-          text9(v45)
-          text9 = service
-          text9 = text9.speak
-          v45 = t
-          text10 = "Text copied to clipboard because text box is not available"
-          v45 = v45(text10)
-          text9(v45)
-          text9 = speakText
-          v45 = arg
-          text9(v45)
-          return
-        end
-      end
-      if v44 then
-        text9 = service
-        text9 = text9.insert
-        v45 = v44
-        text10 = arg
-        text9(v45, text10)
-      end
-      text9 = speakText
-      v45 = arg
-      text9(v45)
-      text9 = settings
-      text9 = text9.copyToClipboard
-      if text9 then
-        text9 = service
-        text9 = text9.copy
-        v45 = arg
-        text9(v45)
-      end
+
+  local activeStyleId = normalizeTextStyle(settings.selectedMode)
+  if wordCount == 1 and activeStyleId == "normal" and not settings.translateText then
+    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    if type(recordDictationHistory) == "function" then
+      pcall(recordDictationHistory, rawOriginal, processed, activeStyleId, false)
+    end
+    if not deliverOutputText(ed, processed, opts.clearFirst) then
       return
     end
+    speakText(processed)
+    return
   end
+
+local function isDeviceOffline()
+  local okNet, offline = pcall(function()
+    local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+    if not connMgr then
+      return false
+    end
+    local netInfo = connMgr.getActiveNetworkInfo()
+    if netInfo == nil then
+      return true
+    end
+    return netInfo.isConnected() == false
+  end)
+  return okNet and offline == true
+end
+
+if settings.useAIMode and isDeviceOffline() then
+    if opts.clearFirst then
+      service.speak(t("Speech error: Network error"))
+      return
+    end
+    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    if type(recordDictationHistory) == "function" then
+      pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
+    end
+    if deliverOutputText(ed, processed, false) then
+      speakText(processed)
+    end
+    return
+  end
+
   if settings.useAIMode then
     acquireWakeLockSafe()
-    local activeStyleId = normalizeTextStyle(settings.selectedMode)
     local shouldForceEmojis = settings.addEmoji
     if shouldForceEmojis and (settings.smartEmojiGuard ~= false) and isEmojiSuppressedStyle(activeStyleId) then
       shouldForceEmojis = false
     end
-    v44 = (arg2 ~= "") and ("The context of the text is: " .. arg2 .. "\n") or ""
-    v46 = shouldForceEmojis and "Incorporate suitable emojis where they add value.\n" or "Preserve any existing emojis in the input if appropriate, but do not add new decorative emojis.\n"
-    v39 = getTextStyleInstruction(activeStyleId)
+    local ctxPrefix = (contextText and contextText ~= "") and ("The context of the text is: " .. contextText .. "\n") or ""
+    local emojiRule = shouldForceEmojis and "Incorporate suitable emojis where they add value.\n" or "Preserve any existing emojis in the input if appropriate, but do not add new decorative emojis.\n"
+    local styleInstruction = getTextStyleInstruction(activeStyleId)
     local noMarkdownRule = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
-    if settings.translateText and arg3 then
-      text10 = "Your task is to translate and refine the following text with excellent grammar and punctuation. "
-      text9 = v44 .. text10 .. v46 .. v39 .. noMarkdownRule .. ("Deliver the complete translation in ") .. arg3 .. (".\n") .. (" properly maintain the dialect of the text in translation language, Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n") .. arg
+    local finalPrompt
+    local isTranslated = false
+
+    if settings.translateText and targetLang then
+      isTranslated = true
+      finalPrompt = ctxPrefix
+        .. "Your task is to translate and refine the following text with excellent grammar and punctuation. "
+        .. emojiRule
+        .. styleInstruction
+        .. noMarkdownRule
+        .. "Deliver the complete translation in " .. targetLang .. ".\n"
+        .. "properly maintain the dialect of the text in translation language, Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
+        .. processed
     else
-      text10 = "Your task is to polish and enhance the following text with excellent grammar and punctuation. Present the refined text in the same language as the input text. "
-      text9 = v44 .. text10 .. v46 .. v39 .. noMarkdownRule .. ("Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n") .. arg
+      finalPrompt = ctxPrefix
+        .. "Your task is to polish and enhance the following text with excellent grammar and punctuation. Present the refined text in the same language as the input text. "
+        .. emojiRule
+        .. styleInstruction
+        .. noMarkdownRule
+        .. "Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
+        .. processed
     end
-    requestUnifiedAI(text9, function(replyText)
-      enhanceResult(replyText, false)
+
+    requestUnifiedAI(finalPrompt, function(replyText)
+      enhanceResult(replyText, false, {
+        rawText = rawOriginal,
+        targetNode = opts.targetNode,
+        clearFirst = opts.clearFirst,
+        styleId = activeStyleId,
+        translated = isTranslated,
+      })
     end, function(errCode, errReason)
       releaseWakeLockSafe()
       local detail = trim(tostring(errReason or ""))
@@ -1073,16 +1148,19 @@ local function v24(arg, arg2, arg3)
       end
     end)
   else
-    local ed = service.getEditText()
-    if deliverOutputText(ed, arg) then
-      speakText(arg)
+    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    if type(recordDictationHistory) == "function" then
+      pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
+    end
+    if deliverOutputText(ed, processed, opts.clearFirst) then
+      speakText(processed)
     end
   end
 end
 
-local function v25(arg, arg2)
+local function promptContextAndProcess(inputText, targetLang, opts)
   if settings.provideContextForAI and settings.useAIMode then
-    v9 = dlgCreate(t("Enter Your Context"), {
+    contextInputDlg = dlgCreate(t("Enter Your Context"), {
       LinearLayout,
       orientation = LinearLayout.VERTICAL,
       layout_width = "fill",
@@ -1108,34 +1186,46 @@ local function v25(arg, arg2)
         layout_marginTop = "15dp",
         btn(t("Done"), "#4CAF50", function()
           vibrate()
-          local v47 = trim(tostring(context_input.getText()))
-          v9.dismiss()
-          v24(arg, v47, arg2)
+          local ctxVal = trim(tostring(context_input.getText()))
+          contextInputDlg.dismiss()
+          processTextWithAI(inputText, ctxVal, targetLang, opts)
         end, 1),
         btn(t("Cancel"), "#F44336", function()
           vibrate()
-          v9.dismiss()
-          v24(arg, "", arg2)
+          contextInputDlg.dismiss()
+          processTextWithAI(inputText, "", targetLang, opts)
         end, 1),
       },
     })
   else
-    v24(arg, "", arg2)
+    processTextWithAI(inputText, "", targetLang, opts)
   end
 end
 
-handleCommand = v25
-function v25(arg, arg2, onTextCallback)
-  local v40 = settings.vibrateOnStartEnd
-  if v40 then
-    v40 = vibrate
-    v40(85)
+handleCommand = promptContextAndProcess
+
+local function getSpeechErrorMessage(errCode)
+  local code = tonumber(errCode) or 0
+  local map = {
+    [1] = "Speech error: Network timeout",
+    [2] = "Speech error: Network error",
+    [3] = "Speech error: Audio recording error",
+    [4] = "Speech error: Server error",
+    [5] = "Speech error: Client error",
+    [6] = "Speech error: Speech timeout",
+    [7] = "Speech error: No speech detected",
+    [8] = "Speech error: Recognizer busy",
+    [9] = "Speech error: Microphone permission denied",
+  }
+  return t(map[code] or "Error! Please try again.")
+end
+
+function runSpeechRecognition(langName, allowContinuous, onTextCallback)
+  if settings.vibrateOnStartEnd then
+    vibrate(85)
   end
-  v40 = settings.playSound
-  if v40 then
-    v40 = service
-    v40 = v40.playSoundTick
-    v40()
+  if settings.playSound then
+    pcall(function() service.playSoundTick() end)
   end
   acquireWakeLockSafe()
   local okSR, recognizer = pcall(function() return SpeechRecognizer.createSpeechRecognizer(this) end)
@@ -1144,183 +1234,192 @@ function v25(arg, arg2, onTextCallback)
     service.speak(t("Speech recognition is not available on this device"))
     return
   end
-  v40 = recognizer
-  local val3 = luajava.createProxy("android.speech.RecognitionListener", {
-    onResults = function(arg3)
-      local v44 = arg3.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-      if v44 and v44.size() > 0 then
-        local recognized = tostring(v44.get(0) or "")
+
+  local listener = luajava.createProxy("android.speech.RecognitionListener", {
+    onResults = function(resultsBundle)
+      local matches = resultsBundle.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+      if matches and matches.size() > 0 then
+        local recognized = tostring(matches.get(0) or "")
         if type(onTextCallback) == "function" then
           onTextCallback(recognized)
         else
-          local val4 = nil
+          local tgtLang = nil
           if settings.translateText then
-            if arg == settings.selectedLanguage then
-              val4 = settings.selectedTargetLanguage
-            elseif arg == settings.selectedTargetLanguage then
-              val4 = settings.selectedLanguage
+            if langName == settings.selectedLanguage then
+              tgtLang = settings.selectedTargetLanguage
+            elseif langName == settings.selectedTargetLanguage then
+              tgtLang = settings.selectedLanguage
             end
           end
-          handleCommand(recognized, val4)
-          if arg2 and settings.useContinuousVoiceDictation then
-            local nextLang = (arg == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
-            v25(nextLang, true)
+          handleCommand(recognized, tgtLang)
+          if allowContinuous and settings.useContinuousVoiceDictation then
+            local nextLang = (langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
+            runSpeechRecognition(nextLang, true)
           end
         end
       end
       if settings.playSound then
         pcall(function() service.playSoundTick() end)
       end
-      pcall(function() v40.destroy() end)
+      pcall(function() recognizer.destroy() end)
       if settings.vibrateOnStartEnd then
         vibrate(87)
       end
-      v21()
+      unregisterProximitySensor()
       releaseWakeLockSafe()
     end,
-    onError = function(arg3)
-      service.speak(t("Error! Please try again."))
-      pcall(function() v40.destroy() end)
+    onError = function(errCode)
+      service.speak(getSpeechErrorMessage(errCode))
+      pcall(function() recognizer.destroy() end)
       if settings.playSound then
         pcall(function() service.playSoundTick() end)
       end
       if settings.vibrateOnStartEnd then
         vibrate(87)
       end
-      v21()
+      unregisterProximitySensor()
       releaseWakeLockSafe()
     end,
   })
+
   local okListen = pcall(function()
-    local text6 = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-    text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    text6.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[arg])
-    text6.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this.getPackageName())
-    v40.setRecognitionListener(val3)
-    v40.startListening(text6)
+    local intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[langName])
+    intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this.getPackageName())
+    local silenceMs = tonumber(settings.speechTimeoutMs) or 0
+    if silenceMs > 0 then
+      pcall(function()
+        intent.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", silenceMs)
+        intent.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", silenceMs)
+      end)
+    end
+    recognizer.setRecognitionListener(listener)
+    recognizer.startListening(intent)
   end)
   if not okListen then
-    pcall(function() v40.destroy() end)
+    pcall(function() recognizer.destroy() end)
     releaseWakeLockSafe()
     service.speak(t("Could not start speech recognition"))
   end
 end
 
 function startChatVoiceInput(onTextCallback)
-  v25(settings.selectedLanguage, false, onTextCallback)
+  runSpeechRecognition(settings.selectedLanguage, false, onTextCallback)
 end
 
 function startSpeechRecognition()
-  v25(settings.selectedLanguage, true)
+  runSpeechRecognition(settings.selectedLanguage, true)
 end
 
 function startTargetLanguageSpeechRecognition()
-  v25(settings.selectedTargetLanguage, true)
+  runSpeechRecognition(settings.selectedTargetLanguage, true)
+end
+
+local function extractEditBoxText(node)
+  if not node then
+    return nil
+  end
+  local okText, rawTxt = pcall(function()
+    if service.hasNodeInfoText and not service.hasNodeInfoText(node) then
+      return nil
+    end
+    return node.text
+  end)
+  if okText and rawTxt ~= nil then
+    local cleaned = trim(tostring(rawTxt))
+    if cleaned ~= "" then
+      return cleaned
+    end
+  end
+  return nil
+end
+
+local function runEnhanceFromTextBox(isTargetMode, waitSpeechKey)
+  task(5, function()
+    local node = service.getEditText()
+    if not node then
+      service.speak(t("Text box is not available on the screen."))
+      return
+    end
+    local boxText = extractEditBoxText(node)
+    if boxText and boxText ~= "" then
+      local targetLang = nil
+      if settings.translateText then
+        targetLang = isTargetMode and settings.selectedLanguage or settings.selectedTargetLanguage
+      end
+      service.speak(t(waitSpeechKey))
+      handleCommand(boxText, targetLang, { targetNode = node, clearFirst = true, rawOriginal = boxText })
+    else
+      service.speak(t("Error! No text to enhance."))
+    end
+  end)
 end
 
 function enhanceTextInSourceLanguage()
-  task(5, function()
-    local v44 = nil
-    local v43 = service.getEditText()
-    if v43 then
-      if type(v43) == "android.view.accessibility.AccessibilityNodeInfo" and service.hasNodeInfoText(v43) and v43.text then
-        v44 = v43.text
-      end
-      if v44 then
-        v44 = trim(tostring(v44))
-      end
-      if v44 and v44 ~= "" and v44:len() > 0 then
-        local targetLang = (settings.translateText and settings.selectedTargetLanguage) or nil
-        handleCommand(v44, targetLang)
-        service.clear(v43)
-        service.speak(t("Please wait... enhancing the text in source language"))
-      else
-        service.speak(t("Error! No text to enhance."))
-      end
-    end
-  end)
+  runEnhanceFromTextBox(false, "Please wait... enhancing the text in source language")
 end
 
 function enhanceTextInTargetLanguage()
-  task(5, function()
-    local v44 = nil
-    local v43 = service.getEditText()
-    if v43 then
-      if type(v43) == "android.view.accessibility.AccessibilityNodeInfo" and service.hasNodeInfoText(v43) and v43.text then
-        v44 = v43.text
-      end
-      if v44 then
-        v44 = trim(tostring(v44))
-      end
-      if v44 and v44 ~= "" and v44:len() > 0 then
-        local targetLang = (settings.translateText and settings.selectedLanguage) or nil
-        handleCommand(v44, targetLang)
-        service.clear(v43)
-        service.speak(t("Please wait... enhancing the text in target language"))
-      else
-        service.speak(t("Error! No text to enhance."))
-      end
-    end
-  end)
+  runEnhanceFromTextBox(true, "Please wait... enhancing the text in target language")
 end
 
 function loadRecent()
-  local v40 = tbl3.getString("recent_languages", "")
-  if v40 ~= "" then
-    for v45 in v40:gmatch("[^,]+") do
-      table.insert(recentLanguages, v45)
+  recentLanguages = {}
+  local raw = prefs.getString("recent_languages", "")
+  if raw ~= "" then
+    for lang in raw:gmatch("[^,]+") do
+      table.insert(recentLanguages, lang)
     end
   end
 end
 
-local function v26()
+local function saveRecentLanguages()
   save("recent_languages", table.concat(recentLanguages, ","))
 end
 
 function addRecent(arg)
-  for v47, v48 in ipairs(recentLanguages) do
-    if v48 == arg then
-      table.remove(recentLanguages, v47)
+  for idx, lang in ipairs(recentLanguages) do
+    if lang == arg then
+      table.remove(recentLanguages, idx)
       break
     end
   end
   table.insert(recentLanguages, 1, arg)
-  local v40 = #recentLanguages
-  local v41 = maxRecentLanguages
-  if v40 > v41 then
+  if #recentLanguages > maxRecentLanguages then
     table.remove(recentLanguages)
   end
-  v26()
+  saveRecentLanguages()
 end
 
-local function v28()
-  v37 = {}
-  ensureDirExists(text4)
-  local tbl4 = io.open(text4 .. "word_dictionary.txt", "r")
-  if tbl4 then
-    for v44 in tbl4:lines() do
-      local v42, v43 = v44:match("(.+)|(.+)")
-      if v42 and v43 then
-        v37[v42] = v43
+local function loadWordDictionary()
+  wordDict = {}
+  ensureDirExists(dataDir)
+  local f = io.open(dataDir .. "word_dictionary.txt", "r")
+  if f then
+    for line in f:lines() do
+      local src, repl = line:match("(.+)|(.+)")
+      if src and repl then
+        wordDict[src] = repl
       end
     end
-    tbl4:close()
+    f:close()
   end
 end
 
-local function v29()
-  ensureDirExists(text4)
-  local v41 = io.open(text4 .. "word_dictionary.txt", "w")
-  if v41 then
-    for v48, v49 in pairs(v37) do
-      v41:write(v48 .. "|" .. v49 .. "\n")
+local function saveWordDictionary()
+  ensureDirExists(dataDir)
+  local f = io.open(dataDir .. "word_dictionary.txt", "w")
+  if f then
+    for src, repl in pairs(wordDict) do
+      f:write(src .. "|" .. repl .. "\n")
     end
-    v41:close()
+    f:close()
   end
 end
 
 function showCustomAPIDialog()
-  v8 = dlgCreate(t("Custom API Configuration"), {
+  customApiDlg = dlgCreate(t("Custom API Configuration"), {
     ScrollView,
     layout_width = "fill",
     layout_height = "wrap_content",
@@ -1505,7 +1604,7 @@ function showCustomAPIDialog()
         local fk = trim(tostring(custom_fallback_api_key_input.getText()))
         local fm = trim(tostring(custom_fallback_model_input.getText()))
         if fu == "" then
-          service.speak("Please enter Fallback Base URL first")
+          service.speak(t("Please enter Fallback Base URL first"))
           return
         end
         service.speak(t("Testing API key..."))
@@ -1523,7 +1622,7 @@ function showCustomAPIDialog()
           local k = trim(tostring(custom_api_key_input.getText()))
           local m = trim(tostring(custom_model_input.getText()))
           if u == "" then
-            service.speak("Please enter Base URL first")
+            service.speak(t("Please enter Base URL first"))
             return
           end
           service.speak(t("Testing API key..."))
@@ -1531,7 +1630,7 @@ function showCustomAPIDialog()
         end, 1),
         btn(t("Cancel"), "#475569", function()
           vibrate()
-          v8.dismiss()
+          customApiDlg.dismiss()
         end, 1),
         btn(t("OK"), "#16A34A", function()
           vibrate()
@@ -1543,7 +1642,7 @@ function showCustomAPIDialog()
           local fm = trim(tostring(custom_fallback_model_input.getText()))
           local fbDefault = custom_fallback_default_switch and custom_fallback_default_switch.isChecked() or false
           if u == "" and fu == "" and not fbDefault then
-            service.speak("Please enter Base URL first")
+            service.speak(t("Please enter Base URL first"))
             return
           end
           if m == "" then m = "gpt-4o-mini" end
@@ -1563,7 +1662,7 @@ function showCustomAPIDialog()
           save("custom_fallback_model", fm)
           save("fallback_to_default_ai", fbDefault)
           service.speak(t("Custom API key saved successfully"))
-          v8.dismiss()
+          customApiDlg.dismiss()
         end, 1),
       },
     },
@@ -1589,6 +1688,8 @@ local ACTION_MENU_DEFAULTS = {
   { id = "enhance_src", labelKey = "Enhance Text from text box in source language", defaultLabel = "Enhance Text from text box in source language", color = "#2196F3" },
   { id = "enhance_tgt", labelKey = "Enhance Text from text box in target language", defaultLabel = "Enhance Text from text box in target language", color = "#673AB7" },
   { id = "text_style", labelKey = "Change Text Style", defaultLabel = "Change Text Style", color = "#0D9488" },
+  { id = "presets", labelKey = "Quick Presets", defaultLabel = "Quick Presets", color = "#7C3AED" },
+  { id = "history", labelKey = "Dictation History & Undo", defaultLabel = "Dictation History & Undo", color = "#B45309" },
   { id = "check_updates", labelKey = "Check for Updates & What's New", defaultLabel = "Check for Updates & What's New", color = "#0284C7" },
   { id = "settings", labelKey = "Settings", defaultLabel = "Settings", color = "#FF9800" },
   { id = "chat_ai", labelKey = "Chat with AI", defaultLabel = "Chat with AI", color = "#9C27B0" },
@@ -1616,7 +1717,7 @@ local function cloneDefaultActionMenuConfig()
 end
 
 function getActionMenuConfig()
-  local raw = tbl3.getString("custom_action_menu_json", "")
+  local raw = prefs.getString("custom_action_menu_json", "")
   if raw == "" and settings and settings.customActionMenuJson and settings.customActionMenuJson ~= "" then
     raw = settings.customActionMenuJson
   end
@@ -1685,6 +1786,10 @@ local function runActionMenuItem(id)
     enhanceTextInTargetLanguage()
   elseif id == "text_style" then
     showTextStyleDialog()
+  elseif id == "presets" then
+    showPresetsDialog()
+  elseif id == "history" then
+    showHistoryDialog()
   elseif id == "check_updates" then
     showUpdateAndWhatsNewDialog()
   elseif id == "settings" then
@@ -1700,7 +1805,7 @@ end
 function showOptionsDialog()
   vibrate(70)
   local config = getActionMenuConfig()
-  local v40 = {
+  local menuContainer = {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
@@ -1714,7 +1819,7 @@ function showOptionsDialog()
       local itemId = entry.id
       local bgColor = (def and def.color) or "#334155"
       shownCount = shownCount + 1
-      table.insert(v40, {
+      table.insert(menuContainer, {
         Button,
         text = getActionMenuItemDisplayLabel(entry),
         layout_width = "fill",
@@ -1725,14 +1830,14 @@ function showOptionsDialog()
         allCaps = false,
         onClick = function()
           vibrate()
-          val.dismiss()
+          actionPickerDlg.dismiss()
           runActionMenuItem(itemId)
         end,
       })
     end
   end
   if shownCount == 0 then
-    table.insert(v40, {
+    table.insert(menuContainer, {
       Button,
       text = t("Settings"),
       layout_width = "fill",
@@ -1743,12 +1848,12 @@ function showOptionsDialog()
       allCaps = false,
       onClick = function()
         vibrate()
-        val.dismiss()
+        actionPickerDlg.dismiss()
         showSettings()
       end,
     })
   end
-  table.insert(v40, {
+  table.insert(menuContainer, {
     Button,
     text = t("Close"),
     layout_width = "fill",
@@ -1759,7 +1864,7 @@ function showOptionsDialog()
     allCaps = false,
     onClick = function()
       vibrate()
-      val.dismiss()
+      actionPickerDlg.dismiss()
     end,
   })
   local scrollWrap = {
@@ -1767,15 +1872,13 @@ function showOptionsDialog()
     layout_width = "fill",
     layout_height = "fill",
     backgroundColor = "#0F172A",
-    v40,
+    menuContainer,
   }
-  val = LuaDialog(this)
-  val.setView(loadlayout(scrollWrap))
-  val.setTitle(t("Actions Menu:"))
-  val.show()
+  actionPickerDlg = LuaDialog(this)
+  actionPickerDlg.setView(loadlayout(scrollWrap))
+  actionPickerDlg.setTitle(t("Actions Menu:"))
+  actionPickerDlg.show()
 end
-
-local actionMenuDlg = nil
 
 function showCustomizeActionMenuDialog()
   if actionMenuDlg then
@@ -1850,14 +1953,14 @@ function showCustomizeActionMenuDialog()
           onClick = function()
             vibrate()
             if itemIndex <= 1 then
-              v17(t("Already at top"))
+              speakAndVibrate(t("Already at top"))
               return
             end
             local tmp = config[itemIndex - 1]
             config[itemIndex - 1] = config[itemIndex]
             config[itemIndex] = tmp
             saveActionMenuConfig(config)
-            v17(t("Moved up"))
+            speakAndVibrate(t("Moved up"))
             showCustomizeActionMenuDialog()
           end,
         },
@@ -1874,14 +1977,14 @@ function showCustomizeActionMenuDialog()
           onClick = function()
             vibrate()
             if itemIndex >= #config then
-              v17(t("Already at bottom"))
+              speakAndVibrate(t("Already at bottom"))
               return
             end
             local tmp = config[itemIndex + 1]
             config[itemIndex + 1] = config[itemIndex]
             config[itemIndex] = tmp
             saveActionMenuConfig(config)
-            v17(t("Moved down"))
+            speakAndVibrate(t("Moved down"))
             showCustomizeActionMenuDialog()
           end,
         },
@@ -1925,7 +2028,7 @@ function showCustomizeActionMenuDialog()
               local txt = trim(tostring(action_menu_rename_input.getText()))
               config[itemIndex].customLabel = txt
               saveActionMenuConfig(config)
-              v17(t("Action label updated"))
+              speakAndVibrate(t("Action label updated"))
               showCustomizeActionMenuDialog()
             end)
             renameDlg.setButton2(t("Cancel"), function()
@@ -1945,7 +2048,7 @@ function showCustomizeActionMenuDialog()
   table.insert(container, btn(t("Reset Default"), "#D97706", function()
     vibrate()
     saveActionMenuConfig(cloneDefaultActionMenuConfig())
-    v17(t("Action menu reset to default"))
+    speakAndVibrate(t("Action menu reset to default"))
     showCustomizeActionMenuDialog()
   end))
   table.insert(container, btn(t("Back"), "#475569", function()
@@ -1974,13 +2077,13 @@ function showCustomizeActionMenuDialog()
         onCheckedChanged = function(btnView, isChecked)
           if not isChecked and countEnabled(config) <= 1 then
             btnView.setChecked(true)
-            v17(t("At least one action must stay enabled"))
+            speakAndVibrate(t("At least one action must stay enabled"))
             return
           end
           vibrate()
           config[idxRef].enabled = isChecked
           saveActionMenuConfig(config)
-          v17(lblRef .. " " .. (isChecked and t("enabled") or t("disabled")))
+          speakAndVibrate(lblRef .. " " .. (isChecked and t("enabled") or t("disabled")))
         end,
       })
     end
@@ -1989,7 +2092,7 @@ end
 
 function PlaySound(arg)
   pcall(function()
-    local soundPath = v36 .. "S_S/" .. arg
+    local soundPath = pluginDir .. "S_S/" .. arg
     local f = io.open(soundPath, "r")
     if f then
       f:close()
@@ -2014,7 +2117,7 @@ function PlaySound(arg)
   end)
 end
 
-local function bindSettingSwitch(sw, propName, prefKey, onKey, offKey, onChange)
+function bindSettingSwitch(sw, propName, prefKey, onKey, offKey, onChange)
   if not sw then return end
   sw.setOnCheckedChangeListener({
     onCheckedChanged = function(_, isChecked)
@@ -2024,12 +2127,12 @@ local function bindSettingSwitch(sw, propName, prefKey, onKey, offKey, onChange)
       if onChange then
         onChange(isChecked)
       end
-      v17(isChecked and t(onKey) or t(offKey))
+      speakAndVibrate(isChecked and t(onKey) or t(offKey))
     end,
   })
 end
 
-local function makeSwitchItem(idName, labelKey, checkedVal, enabledVal)
+function makeSwitchItem(idName, labelKey, checkedVal, enabledVal)
   local item = {
     Switch,
     id = idName,
@@ -2050,6 +2153,9 @@ end
 
 function showGeneralSettingsDialog()
   local newLineChoices = { t("nothing"), t("space"), t("new line") }
+  local silenceLabels = { t("Standard (Default)"), t("Relaxed (3s)"), t("Long (5s)") }
+  local silenceValues = { 0, 3000, 5000 }
+
   local layout = {
     ScrollView,
     layout_width = "fill",
@@ -2080,6 +2186,23 @@ function showGeneralSettingsDialog()
         adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, newLineChoices),
         backgroundColor = "#FFFFFF",
       },
+      {
+        TextView,
+        text = t("Voice Silence Timeout"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        textSize = 13,
+        padding = "10dp",
+      },
+      {
+        Spinner,
+        id = "speech_timeout_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, silenceLabels),
+        backgroundColor = "#FFFFFF",
+      },
       makeSwitchItem("copy_to_clipboard_switch", "Copy result text to clipboard", settings.copyToClipboard),
       makeSwitchItem("auto_copy_textbox_unavailable_switch", "Copy result text when text box is unavailable", settings.autoCopyWhenTextBoxUnavailable),
       btn(t("Customize Action Menu"), "#0284C7", function()
@@ -2092,11 +2215,11 @@ function showGeneralSettingsDialog()
       end),
       btn(t("Back"), "#475569", function()
         vibrate()
-        if tbl2 then tbl2.dismiss() end
+        if subSettingsDlg then subSettingsDlg.dismiss() end
       end),
     },
   }
-  tbl2 = dlgCreate(t("General Settings"), layout)
+  subSettingsDlg = dlgCreate(t("General Settings"), layout)
   bindSettingSwitch(use_continuous_voice_dictation_switch, "useContinuousVoiceDictation", "use_continuous_voice_dictation", "Continuous voice dictation has been enabled", "Continuous voice dictation has been disabled")
   bindSettingSwitch(use_custom_mode_switch, "useCustomMode", "use_custom_mode", "Custom mode has been enabled", "Custom mode has been disabled")
   bindSettingSwitch(copy_to_clipboard_switch, "copyToClipboard", "copy_to_clipboard", "Results will be copied to clipboard", "Results will not be copied to clipboard", function(arg)
@@ -2113,11 +2236,20 @@ function showGeneralSettingsDialog()
       copy_to_clipboard_switch.setChecked(false)
     end
   end)
-  local nlIdx = ({ nothing = 0, space = 1, ["new line"] = 2 })[tbl3.getString("new_line_option", "nothing")] or 0
+  local nlIdx = ({ nothing = 0, space = 1, ["new line"] = 2 })[prefs.getString("new_line_option", "nothing")] or 0
   new_line_spinner.setSelection(nlIdx)
   new_line_spinner.setOnItemSelectedListener({
     onItemSelected = function(_, _, pos, _)
       save("new_line_option", ({ "nothing", "space", "new line" })[pos + 1])
+    end,
+  })
+  local silIdx = ({ ["0"] = 0, ["3000"] = 1, ["5000"] = 2 })[tostring(tonumber(settings.speechTimeoutMs) or 0)] or 0
+  speech_timeout_spinner.setSelection(silIdx)
+  speech_timeout_spinner.setOnItemSelectedListener({
+    onItemSelected = function(_, _, pos, _)
+      local valMs = silenceValues[pos + 1] or 0
+      settings.speechTimeoutMs = valMs
+      save("speech_timeout_ms", tostring(valMs))
     end,
   })
 end
@@ -2192,11 +2324,11 @@ function showLanguageSettingsDialog()
       makeSwitchItem("translate_text_switch", "Translate result text", settings.translateText, settings.useAIMode),
       btn(t("Back"), "#475569", function()
         vibrate()
-        if tbl2 then tbl2.dismiss() end
+        if subSettingsDlg then subSettingsDlg.dismiss() end
       end),
     },
   }
-  tbl2 = dlgCreate(t("Language & Translation Settings"), layout)
+  subSettingsDlg = dlgCreate(t("Language & Translation Settings"), layout)
   target_language_button.setEnabled(settings.translateText)
   bindSettingSwitch(translate_text_switch, "translateText", "translate_text", "Text translation has been enabled", "Text translation has been disabled", function(arg)
     updateTTS()
@@ -2204,313 +2336,8 @@ function showLanguageSettingsDialog()
   end)
 end
 
-local TEXT_STYLE_CATALOG = {
-  { id = "normal", label = "Normal", prompt = "" },
-  { id = "academic", label = "Academic", suppressEmoji = true, prompt = "Rewrite the text in a rigorous, scholarly academic tone with precise terminology and clear structure." },
-  { id = "casual", label = "Casual", prompt = "Rewrite the text in a relaxed, natural, everyday conversational casual tone." },
-  { id = "concise", label = "Concise", prompt = "Rewrite the text to be brief, tight, and concise while preserving every essential point." },
-  { id = "creative", label = "Creative", prompt = "Rewrite the text with vivid, imaginative, and creative phrasing while keeping the core meaning." },
-  { id = "detailed", label = "Detailed", prompt = "Expand and elaborate on the text clearly with rich, thorough details and smooth transitions." },
-  { id = "direct", label = "Direct", prompt = "Rewrite the text in a blunt, clear, and direct manner without unnecessary filler or hedging." },
-  { id = "dramatic", label = "Dramatic", prompt = "Rewrite the text in an intense, expressive, and dramatic tone with impactful phrasing." },
-  { id = "elegant", label = "Elegant", prompt = "Rewrite the text with graceful, refined, and sophisticated vocabulary and rhythm." },
-  { id = "empathetic", label = "Empathetic", prompt = "Rewrite the text with a warm, understanding, and deeply empathetic tone." },
-  { id = "formal", label = "Formal", suppressEmoji = true, prompt = "Rewrite the text in a formal, dignified, and standard official register." },
-  { id = "friendly", label = "Friendly", prompt = "Rewrite the text in a warm, welcoming, and friendly approachable tone." },
-  { id = "humorous", label = "Humorous", prompt = "Rewrite the text with lighthearted wit and natural humor while keeping the message clear." },
-  { id = "inspirational", label = "Inspirational", prompt = "Rewrite the text with uplifting, motivating, and inspirational energy." },
-  { id = "objective", label = "Objective", suppressEmoji = true, prompt = "Rewrite the text in a neutral, fact-focused, unbiased, and objective manner." },
-  { id = "persuasive", label = "Persuasive", prompt = "Rewrite the text to be compelling, convincing, and persuasive." },
-  { id = "poetic", label = "Poetic", prompt = "Rewrite the text using lyrical, expressive, and poetic imagery and cadence." },
-  { id = "polish", label = "Polish", prompt = "Polish and refine grammar, spelling, punctuation, and clarity while faithfully preserving the speaker's original voice and meaning." },
-  { id = "polite", label = "Polite", prompt = "Rewrite the text in a courteous, respectful, and thoughtful polite tone." },
-  { id = "professional", label = "Professional", prompt = "Rewrite the text in a polished, clear, workplace-ready professional tone." },
-  { id = "sarcastic", label = "Sarcastic", prompt = "Rewrite the text with dry, witty sarcasm while keeping the underlying point recognizable." },
-  { id = "simplistic", label = "Simplistic", prompt = "Rewrite the text using very simple, plain, easy-to-understand everyday words and short sentences." },
-  { id = "Telegram channel posts, news, articles or something similar", label = "Telegram Posts, News & Articles", prompt = "Reshape the text cleanly for Telegram channel posts, news updates, or structured readable articles." },
-  { id = "custom", label = "Custom Style", prompt = "" },
-}
-
-local function findTextStyleEntry(modeStr)
-  local raw = trim(tostring(modeStr or ""))
-  local low = raw:lower()
-  for _, entry in ipairs(TEXT_STYLE_CATALOG) do
-    if entry.id:lower() == low or entry.label:lower() == low or t(entry.label):lower() == low then
-      return entry
-    end
-  end
-  return TEXT_STYLE_CATALOG[1]
-end
-
-function normalizeTextStyle(modeStr)
-  return findTextStyleEntry(modeStr).id
-end
-
-function getTextStyleDisplayLabel(modeStr)
-  local entry = findTextStyleEntry(modeStr)
-  return t(entry.label)
-end
-
-function isEmojiSuppressedStyle(modeStr)
-  local entry = findTextStyleEntry(modeStr)
-  return entry.suppressEmoji == true
-end
-
-function getTextStyleInstruction(modeStr)
-  local entry = findTextStyleEntry(modeStr)
-  if entry.id == "normal" then
-    return ""
-  end
-  if entry.id == "custom" then
-    local cp = trim(settings.customStylePrompt or "")
-    if cp ~= "" then
-      return "Follow this custom writing style instruction: " .. cp .. "\n"
-    end
-    return ""
-  end
-  if entry.prompt ~= "" then
-    return entry.prompt .. "\n"
-  end
-  return ""
-end
-
-local function recordRecentTextStyle(styleId)
-  if styleId == "normal" then return end
-  local list = { styleId }
-  local raw = tostring(settings.recentTextStyles or "")
-  for item in raw:gmatch("[^|]+") do
-    local tid = trim(item)
-    if tid ~= "" and tid ~= styleId and #list < 5 then
-      table.insert(list, tid)
-    end
-  end
-  settings.recentTextStyles = table.concat(list, "|")
-  save("recent_text_styles", settings.recentTextStyles)
-end
-
-local customStyleDlg = nil
-local textStyleDlg = nil
-
-function showCustomStyleEditorDialog(onSaved)
-  if customStyleDlg then
-    pcall(function() customStyleDlg.dismiss() end)
-    customStyleDlg = nil
-  end
-  local layout = {
-    LinearLayout,
-    orientation = LinearLayout.VERTICAL,
-    layout_width = "fill",
-    layout_height = "wrap_content",
-    backgroundColor = "#0F172A",
-    padding = "16dp",
-    {
-      TextView,
-      text = t("Describe how AI should style your text:"),
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      textColor = "#E2E8F0",
-      textSize = 13,
-      padding = "8dp",
-    },
-    {
-      EditText,
-      id = "custom_style_prompt_input",
-      text = settings.customStylePrompt or "",
-      hint = t("e.g., Short energetic WhatsApp status message"),
-      layout_width = "fill",
-      layout_height = "110dp",
-      backgroundColor = "#1E293B",
-      textColor = "#FFFFFF",
-      hintTextColor = "#94A3B8",
-      padding = "10dp",
-      gravity = "top",
-    },
-    {
-      LinearLayout,
-      orientation = LinearLayout.HORIZONTAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      layout_marginTop = "12dp",
-      btn(t("Save"), "#16A34A", function()
-        vibrate()
-        local txt = trim(tostring(custom_style_prompt_input.getText()))
-        settings.customStylePrompt = txt
-        save("custom_style_prompt", txt)
-        if txt ~= "" then
-          settings.selectedMode = "custom"
-          save("selected_mode", "custom")
-        end
-        service.speak(t("Custom text style saved"))
-        if customStyleDlg then
-          pcall(function() customStyleDlg.dismiss() end)
-          customStyleDlg = nil
-        end
-        if onSaved then onSaved() end
-      end, 1),
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if customStyleDlg then
-          pcall(function() customStyleDlg.dismiss() end)
-          customStyleDlg = nil
-        end
-      end, 1),
-    },
-  }
-  customStyleDlg = dlgCreate(t("Custom Style"), layout)
-end
-
-function showTextStyleDialog(onPicked)
-  if textStyleDlg then
-    pcall(function() textStyleDlg.dismiss() end)
-    textStyleDlg = nil
-  end
-  local activeId = normalizeTextStyle(settings.selectedMode)
-  local orderedEntries = {}
-  local seen = {}
-
-  local function addEntry(e)
-    if e and not seen[e.id] then
-      seen[e.id] = true
-      table.insert(orderedEntries, e)
-    end
-  end
-
-  addEntry(findTextStyleEntry(activeId))
-  for tid in tostring(settings.recentTextStyles or ""):gmatch("[^|]+") do
-    addEntry(findTextStyleEntry(tid))
-  end
-
-  local alphaEntries = {}
-  for _, entry in ipairs(TEXT_STYLE_CATALOG) do
-    if not seen[entry.id] and entry.id ~= "custom" then
-      table.insert(alphaEntries, entry)
-    end
-  end
-  table.sort(alphaEntries, function(a, b)
-    return t(a.label):lower() < t(b.label):lower()
-  end)
-  for _, entry in ipairs(alphaEntries) do
-    addEntry(entry)
-  end
-  addEntry(findTextStyleEntry("custom"))
-
-  local function buildDisplayRow(entry)
-    local lbl = t(entry.label)
-    if entry.id == activeId then
-      return lbl .. " (" .. t("Selected") .. ")"
-    end
-    return lbl
-  end
-
-  local displayLabels = {}
-  for _, entry in ipairs(orderedEntries) do
-    table.insert(displayLabels, buildDisplayRow(entry))
-  end
-
-  textStyleDlg = dlgCreate(t("Select Text Style"), {
-    LinearLayout,
-    orientation = LinearLayout.VERTICAL,
-    layout_width = "fill",
-    layout_height = "fill",
-    padding = "12dp",
-    {
-      TextView,
-      id = "current_style_header",
-      text = t("Current Style:") .. " " .. getTextStyleDisplayLabel(activeId),
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      textSize = 14,
-      padding = "8dp",
-    },
-    {
-      EditText,
-      id = "style_search_box",
-      hint = t("Search styles..."),
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      textSize = 13,
-      singleLine = true,
-      padding = "10dp",
-    },
-    {
-      ListView,
-      id = "style_listview",
-      layout_width = "fill",
-      layout_height = "0dp",
-      layout_weight = 1,
-    },
-    {
-      LinearLayout,
-      orientation = LinearLayout.HORIZONTAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      btn(t("Custom Style Prompt"), "#7C3AED", function()
-        vibrate()
-        showCustomStyleEditorDialog(function()
-          if textStyleDlg then
-            pcall(function() textStyleDlg.dismiss() end)
-            textStyleDlg = nil
-          end
-          if onPicked then onPicked(getTextStyleDisplayLabel(settings.selectedMode)) end
-        end)
-      end, 1),
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if textStyleDlg then
-          pcall(function() textStyleDlg.dismiss() end)
-          textStyleDlg = nil
-        end
-      end, 1),
-    },
-  })
-
-  local visibleEntries = orderedEntries
-  style_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, displayLabels))
-  style_search_box.addTextChangedListener({
-    onTextChanged = function(seqText)
-      local q = trim(tostring(seqText or "")):lower()
-      local filteredEntries = {}
-      local filteredLabels = {}
-      for _, entry in ipairs(orderedEntries) do
-        local lbl = t(entry.label)
-        if q == "" or lbl:lower():find(q, 1, true) or entry.id:lower():find(q, 1, true) then
-          table.insert(filteredEntries, entry)
-          table.insert(filteredLabels, buildDisplayRow(entry))
-        end
-      end
-      visibleEntries = filteredEntries
-      style_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filteredLabels))
-    end,
-  })
-  style_listview.setOnItemClickListener({
-    onItemClick = function(_, _, position, _)
-      local chosen = visibleEntries[position + 1]
-      if chosen then
-        vibrate()
-        settings.selectedMode = chosen.id
-        save("selected_mode", chosen.id)
-        recordRecentTextStyle(chosen.id)
-        local chosenLabel = t(chosen.label)
-        service.speak(t("Text style set to") .. " " .. chosenLabel)
-        if textStyleDlg then
-          pcall(function() textStyleDlg.dismiss() end)
-          textStyleDlg = nil
-        end
-        if chosen.id == "custom" and trim(settings.customStylePrompt or "") == "" then
-          showCustomStyleEditorDialog(function()
-            if onPicked then onPicked(getTextStyleDisplayLabel(settings.selectedMode)) end
-          end)
-        elseif onPicked then
-          onPicked(chosenLabel)
-        end
-      end
-    end,
-  })
-end
-
 function showAISettingsDialog()
   local modelList = getAIModelOptions()
-  settings.selectedMode = normalizeTextStyle(settings.selectedMode)
   local layout = {
     ScrollView,
     layout_width = "fill",
@@ -2523,23 +2350,12 @@ function showAISettingsDialog()
       layout_height = "wrap_content",
       padding = "14dp",
       makeSwitchItem("use_ai_switch", "Use AI mode", settings.useAIMode),
-      {
-        TextView,
-        id = "api_provider_credit_text",
-        text = t("Default AI Provider:") .. " " .. DEFAULT_PROVIDER_NAME,
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#38BDF8",
-        backgroundColor = "#1E293B",
-        textSize = 13,
-        padding = "10dp",
-      },
-      makeSwitchItem("use_custom_api_switch", "Use Custom API (Off = Quick Dictate Pro, On = Custom)", settings.useCustomAPI),
+      makeSwitchItem("use_custom_api_switch", "Use Custom API", settings.useCustomAPI),
       {
         TextView,
         id = "model_text",
         text = t("Selected AI model:"),
-        layout_width = "wrap_content",
+        layout_width = "fill",
         layout_height = "wrap_content",
         textColor = "#E2E8F0",
         textSize = 13,
@@ -2555,47 +2371,42 @@ function showAISettingsDialog()
       {
         Button,
         id = "refresh_models_button",
-        text = t("Refresh Models"),
+        text = t("Check AI Availability"),
         layout_width = "fill",
         layout_height = "wrap_content",
-        backgroundColor = "#0284C7",
+        backgroundColor = "#0369A1",
         textColor = "#FFFFFF",
         padding = "10dp",
         allCaps = false,
         onClick = function()
           vibrate()
-          service.speak("Checking Quick Dictate Pro status...")
-          refreshDefaultAIModels(function(ok, updatedModels, providerName, healthyCount, totalCount)
-            modelList = updatedModels
-            pcall(function()
-              if model_spinner then
-                model_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, modelList)
-                for i, m in ipairs(modelList) do
-                  if m == settings.selectedModel then
-                    model_spinner.setSelection(i - 1)
-                    break
-                  end
-                end
-              end
-              if api_provider_credit_text then
-                api_provider_credit_text.setText(t("Default AI Provider:") .. " " .. tostring(providerName) .. " (" .. tostring(healthyCount or 0) .. "/" .. tostring(totalCount or 0) .. " online)")
-              end
-            end)
+          service.speak(t("Checking AI availability..."))
+          refreshDefaultAIModels(function(ok, _, provName, healthyCount, totalCount)
             if ok then
-              service.speak(tostring(providerName) .. " ready (" .. tostring(healthyCount) .. " endpoints online)")
+              service.speak(t("Quick Dictate Pro ready") .. " (" .. tostring(healthyCount) .. "/" .. tostring(totalCount) .. ")")
             else
-              service.speak(tostring(providerName) .. " check failed")
+              service.speak(t("Could not reach AI servers") .. " (" .. tostring(provName) .. ")")
             end
           end)
         end,
       },
       {
-        Button,
-        id = "configure_custom_api_button",
-        text = t("Configure Custom API"),
+        TextView,
+        id = "api_provider_credit_text",
+        text = t("Provider: Quick Dictate Pro (Automatic Multi-Server Failover)"),
         layout_width = "fill",
         layout_height = "wrap_content",
-        backgroundColor = "#7C3AED",
+        textColor = "#94A3B8",
+        textSize = 12,
+        padding = "8dp",
+      },
+      {
+        Button,
+        id = "configure_custom_api_button",
+        text = t("Configure Custom API (URL, Key & Model)"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#D97706",
         textColor = "#FFFFFF",
         padding = "12dp",
         allCaps = false,
@@ -2615,6 +2426,7 @@ function showAISettingsDialog()
         textColor = "#FFFFFF",
         padding = "12dp",
         allCaps = false,
+        enabled = settings.useAIMode,
         onClick = function()
           vibrate()
           showTextStyleDialog(function(newLabel)
@@ -2633,11 +2445,11 @@ function showAISettingsDialog()
       makeSwitchItem("selective_emoji_switch", "Suggest related emojis from the text before inserting into the text box", settings.selectiveEmojiMode, settings.useAIMode and settings.addEmoji),
       btn(t("Back"), "#475569", function()
         vibrate()
-        if tbl2 then tbl2.dismiss() end
+        if subSettingsDlg then subSettingsDlg.dismiss() end
       end),
     },
   }
-  tbl2 = dlgCreate(t("AI & Model Settings"), layout)
+  subSettingsDlg = dlgCreate(t("AI & Model Settings"), layout)
   model_spinner.adapter = ArrayAdapter(service, android.R.layout.simple_spinner_item, modelList)
   local selectedIdx = 0
   for i, m in ipairs(modelList) do
@@ -2674,6 +2486,9 @@ function showAISettingsDialog()
   bindSettingSwitch(use_ai_switch, "useAIMode", "use_ai_mode", "AI mode has been enabled", "AI mode has been disabled", function(arg)
     add_emoji_switch.setEnabled(arg)
     provide_context_switch.setEnabled(arg)
+    if select_text_style_button then
+      select_text_style_button.setEnabled(arg)
+    end
     if apply_style_in_chat_switch then
       apply_style_in_chat_switch.setEnabled(arg)
     end
@@ -2739,11 +2554,11 @@ function showFeedbackUISettingsDialog()
       },
       btn(t("Back"), "#475569", function()
         vibrate()
-        if tbl2 then tbl2.dismiss() end
+        if subSettingsDlg then subSettingsDlg.dismiss() end
       end),
     },
   }
-  tbl2 = dlgCreate(t("Feedback, Sound & UI Settings"), layout)
+  subSettingsDlg = dlgCreate(t("Feedback, Sound & UI Settings"), layout)
   bindSettingSwitch(announce_tts_switch, "announceTTS", "announce_tts", "TTS announcement has been enabled", "TTS announcement has been disabled")
   bindSettingSwitch(vibrate_on_start_end_switch, "vibrateOnStartEnd", "vibrate_on_start_end", "Vibration on start and end has been enabled", "Vibration on start and end has been disabled")
   bindSettingSwitch(play_sound_switch, "playSound", "play_sound", "Sound feedback has been enabled", "Sound feedback has been disabled")
@@ -2764,366 +2579,14 @@ function showFeedbackUISettingsDialog()
         vibrate()
         service.postSpeak(200, t("UI language changed"))
         task(400, function()
-          pcall(function() if tbl2 then tbl2.dismiss() end end)
-          pcall(function() if tbl then tbl.dismiss() end end)
+          pcall(function() if subSettingsDlg then subSettingsDlg.dismiss() end end)
+          pcall(function() if settingsMainDlg then settingsMainDlg.dismiss() end end)
           showSettings()
           showFeedbackUISettingsDialog()
         end)
       end
     end,
   })
-end
-
-local PLUGIN_VERSION_CODE = 4
-local PLUGIN_VERSION_NAME = "1.3"
-local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
-local updateDlg = nil
-
-function formatWhatsNewMultiline(rawVal)
-  local lines = {}
-  if type(rawVal) == "table" then
-    for _, item in ipairs(rawVal) do
-      local cleaned = stripMarkdownSymbols(tostring(item or ""))
-      if cleaned ~= "" then
-        table.insert(lines, cleaned)
-      end
-    end
-  elseif type(rawVal) == "string" then
-    local normalized = tostring(rawVal):gsub("\r\n", "\n"):gsub("\r", "\n")
-    for line in normalized:gmatch("[^\n]+") do
-      local cleaned = stripMarkdownSymbols(line)
-      if cleaned ~= "" then
-        table.insert(lines, cleaned)
-      end
-    end
-  end
-  if #lines == 0 then
-    return t("No changelog notes provided.")
-  end
-  return table.concat(lines, "\n")
-end
-
-function getLocalVersionCode()
-  local saved = tonumber(tbl3.getString("installed_version_code", tostring(PLUGIN_VERSION_CODE))) or PLUGIN_VERSION_CODE
-  if PLUGIN_VERSION_CODE > saved then
-    return PLUGIN_VERSION_CODE
-  end
-  return saved
-end
-
-function fetchUpdateManifest(onDone)
-  local url = UPDATE_MANIFEST_URL .. "?t=" .. tostring(os.time())
-  Http.get(url, function(code, body)
-    if code == 200 and body and trim(body) ~= "" then
-      local ok, dec = pcall(cjson.decode, body)
-      if ok and type(dec) == "table" and tonumber(dec.version_code) then
-        onDone(true, dec, nil)
-        return
-      end
-      onDone(false, nil, "Invalid update manifest")
-      return
-    end
-    onDone(false, nil, "HTTP " .. tostring(code))
-  end)
-end
-
-function applyOneTapUpdate(manifest, onProgress, onDone)
-  if type(manifest) ~= "table" or type(manifest.files) ~= "table" or #manifest.files == 0 then
-    if onDone then onDone(false, "No update files listed in manifest") end
-    return
-  end
-  local staged = {}
-  local total = #manifest.files
-
-  local function writeFileSafe(pathStr, content)
-    local parent = pathStr:match("^(.*)/[^/]+$")
-    if parent and parent ~= "" then
-      ensureDirExists(parent)
-    end
-    local f = io.open(pathStr, "wb")
-    if not f then
-      return false
-    end
-    f:write(content)
-    f:close()
-    return true
-  end
-
-  local function fetchIdx(idx)
-    if idx > total then
-      for _, item in ipairs(staged) do
-        local okWrite = writeFileSafe(v36 .. item.path, item.data)
-        if not okWrite then
-          if onDone then onDone(false, "Failed saving " .. tostring(item.path)) end
-          return
-        end
-        if text4 and text4 ~= "" and text4 ~= v36 then
-          pcall(writeFileSafe, text4 .. item.path, item.data)
-        end
-      end
-      local newCode = tostring(tonumber(manifest.version_code) or PLUGIN_VERSION_CODE)
-      local newVer = tostring(manifest.version or PLUGIN_VERSION_NAME)
-      save("installed_version_code", newCode)
-      save("installed_version_name", newVer)
-      if onDone then onDone(true, "Updated to v" .. newVer) end
-      return
-    end
-
-    local entry = manifest.files[idx]
-    local relPath = trim(entry.path or "")
-    local fileUrl = trim(entry.url or "")
-    if relPath == "" or fileUrl == "" then
-      if onDone then onDone(false, "Invalid file entry at index " .. idx) end
-      return
-    end
-    if onProgress then
-      onProgress(idx, total, relPath)
-    end
-    local sep = fileUrl:find("?") and "&" or "?"
-    Http.get(fileUrl .. sep .. "t=" .. tostring(os.time()), function(code, body)
-      if code ~= 200 or not body or #body < (tonumber(entry.min_bytes) or 1) then
-        if onDone then onDone(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")") end
-        return
-      end
-      if relPath:match("%.lua$") then
-        local head = body:sub(1, 40)
-        if head:find("^%s*<!?[dD][oO][cC][tT][yY][pP][eE]") or head:find("^%s*<[hH][tT][mM][lL]") or head:find("^404:") then
-          if onDone then onDone(false, "Invalid Lua download for " .. relPath) end
-          return
-        end
-      end
-      table.insert(staged, { path = relPath, data = body })
-      fetchIdx(idx + 1)
-    end)
-  end
-
-  fetchIdx(1)
-end
-
-function showUpdateAndWhatsNewDialog(prefetchedManifest)
-  if updateDlg then
-    pcall(function() updateDlg.dismiss() end)
-    updateDlg = nil
-  end
-  local activeManifest = prefetchedManifest
-  local localVer = tbl3.getString("installed_version_name", PLUGIN_VERSION_NAME)
-  local localCode = getLocalVersionCode()
-
-  local layout = {
-    ScrollView,
-    layout_width = "fill",
-    layout_height = "fill",
-    backgroundColor = "#0F172A",
-    {
-      LinearLayout,
-      orientation = LinearLayout.VERTICAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      padding = "14dp",
-      {
-        TextView,
-        id = "updater_status_text",
-        text = t("Checking for updates..."),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#38BDF8",
-        backgroundColor = "#1E293B",
-        textSize = 14,
-        padding = "12dp",
-      },
-      {
-        TextView,
-        text = t("What's New"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#FBBF24",
-        textSize = 14,
-        padding = "8dp",
-      },
-      {
-        TextView,
-        id = "updater_whats_new_text",
-        text = t("Loading changelog..."),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#F8FAFC",
-        backgroundColor = "#1E293B",
-        textSize = "14sp",
-        padding = "12dp",
-        singleLine = false,
-        maxLines = 60,
-      },
-      {
-        Button,
-        id = "updater_install_btn",
-        text = t("Update Now"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#16A34A",
-        textColor = "#FFFFFF",
-        padding = "12dp",
-        allCaps = false,
-        visibility = View.GONE,
-        onClick = function()
-          if not activeManifest then return end
-          vibrate()
-          service.speak(t("Downloading and installing update..."))
-          pcall(function()
-            if updater_install_btn then updater_install_btn.setEnabled(false) end
-            if updater_status_text then updater_status_text.setText(t("Starting one-tap update...")) end
-          end)
-          applyOneTapUpdate(activeManifest, function(doneIdx, totalFiles, relName)
-            pcall(function()
-              if updater_status_text then
-                updater_status_text.setText(t("Updating file") .. " " .. tostring(doneIdx) .. "/" .. tostring(totalFiles) .. ": " .. tostring(relName))
-              end
-            end)
-          end, function(ok, msg)
-            pcall(function()
-              if updater_status_text then
-                if ok then
-                  updater_status_text.setText(t("Update installed successfully! Tap Restart Plugin to load the new version.") .. " (v" .. tostring(activeManifest.version or PLUGIN_VERSION_NAME) .. ")")
-                else
-                  updater_status_text.setText(t("Update failed") .. ": " .. tostring(msg))
-                end
-              end
-              if updater_install_btn then
-                if ok then
-                  updater_install_btn.setVisibility(View.GONE)
-                else
-                  updater_install_btn.setEnabled(true)
-                end
-              end
-              if updater_restart_btn then
-                updater_restart_btn.setVisibility(ok and View.VISIBLE or View.GONE)
-              end
-              if ok and update_available_banner then
-                update_available_banner.setVisibility(View.GONE)
-              end
-            end)
-            if ok then
-              service.speak(t("Update installed successfully! Tap Restart Plugin to load the new version."))
-            else
-              service.speak(t("Update failed") .. ": " .. tostring(msg))
-            end
-          end)
-        end,
-      },
-      {
-        Button,
-        id = "updater_restart_btn",
-        text = t("Restart Plugin"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#2563EB",
-        textColor = "#FFFFFF",
-        padding = "12dp",
-        allCaps = false,
-        visibility = View.GONE,
-        onClick = function()
-          vibrate()
-          service.speak(t("Restarting Quick AI Dictation..."))
-          dismissOpenDialogs()
-          task(180, function()
-            _G.__QAD_RESTART_TO_SETTINGS = true
-            translationStrings = nil
-            local okReload = pcall(dofile, v36 .. "main.lua")
-            if not okReload then
-              _G.__QAD_RESTART_TO_SETTINGS = nil
-              service.speak(t("Please reopen Quick AI Dictation to finish updating."))
-            end
-          end)
-        end,
-      },
-      btn(t("Check Again"), "#0284C7", function()
-        vibrate()
-        pcall(function()
-          if updater_status_text then updater_status_text.setText(t("Checking for updates...")) end
-          if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-        end)
-        service.speak(t("Checking for updates..."))
-        fetchUpdateManifest(function(ok, dec, err)
-          pcall(function()
-            if ok and dec then
-              activeManifest = dec
-              local rCode = tonumber(dec.version_code) or 0
-              local rVer = tostring(dec.version or rCode)
-              local notes = formatWhatsNewMultiline(dec.whats_new)
-              if updater_whats_new_text then updater_whats_new_text.setText(notes) end
-              if rCode > getLocalVersionCode() then
-                if updater_status_text then
-                  updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
-                end
-                if updater_install_btn then
-                  updater_install_btn.setText(t("Update Now") .. " (v" .. rVer .. ")")
-                  updater_install_btn.setVisibility(View.VISIBLE)
-                end
-                service.speak(t("Update available") .. " v" .. rVer)
-              else
-                if updater_status_text then
-                  updater_status_text.setText(t("You are on the latest version") .. " (v" .. localVer .. ")")
-                end
-                if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-                service.speak(t("You are already on the latest version."))
-              end
-            else
-              if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
-              service.speak(t("Failed to check for updates"))
-            end
-          end)
-        end)
-      end),
-      makeSwitchItem("auto_check_updates_switch", "Auto-check for updates on startup", settings.autoCheckUpdates),
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if updateDlg then
-          pcall(function() updateDlg.dismiss() end)
-          updateDlg = nil
-        end
-      end),
-    },
-  }
-  updateDlg = dlgCreate(t("Updates & What's New"), layout)
-  bindSettingSwitch(auto_check_updates_switch, "autoCheckUpdates", "auto_check_updates", "Automatic update check has been enabled", "Automatic update check has been disabled")
-
-  local function renderManifest(dec)
-    local rCode = tonumber(dec.version_code) or 0
-    local rVer = tostring(dec.version or rCode)
-    local notes = formatWhatsNewMultiline(dec.whats_new)
-    pcall(function()
-      if updater_whats_new_text then updater_whats_new_text.setText(notes) end
-      if rCode > localCode then
-        if updater_status_text then
-          updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
-        end
-        if updater_install_btn then
-          updater_install_btn.setText(t("Update Now") .. " (v" .. rVer .. ")")
-          updater_install_btn.setVisibility(View.VISIBLE)
-        end
-      else
-        if updater_status_text then
-          updater_status_text.setText(t("You are on the latest version") .. " (v" .. localVer .. ")")
-        end
-        if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-      end
-    end)
-  end
-
-  if activeManifest then
-    renderManifest(activeManifest)
-  else
-    fetchUpdateManifest(function(ok, dec, err)
-      if ok and dec then
-        activeManifest = dec
-        renderManifest(dec)
-      else
-        pcall(function()
-          if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
-          if updater_whats_new_text then updater_whats_new_text.setText(t("Could not load What's New.")) end
-        end)
-      end
-    end)
-  end
 end
 
 function showToolsBackupDialog()
@@ -3142,6 +2605,14 @@ function showToolsBackupDialog()
         vibrate()
         safeChatDialog()
       end),
+      btn(t("Dictation History & Undo"), "#B45309", function()
+        vibrate()
+        showHistoryDialog()
+      end),
+      btn(t("Quick Presets"), "#7C3AED", function()
+        vibrate()
+        showPresetsDialog()
+      end),
       btn(t("Word Dictionary"), "#795548", function()
         vibrate()
         showWordDictionaryDialog()
@@ -3156,11 +2627,11 @@ function showToolsBackupDialog()
       end),
       btn(t("Back"), "#475569", function()
         vibrate()
-        if tbl2 then tbl2.dismiss() end
+        if subSettingsDlg then subSettingsDlg.dismiss() end
       end),
     },
   }
-  tbl2 = dlgCreate(t("Tools, Dictionary & Backup"), layout)
+  subSettingsDlg = dlgCreate(t("Tools, Dictionary & Backup"), layout)
 end
 
 function showSettings()
@@ -3225,12 +2696,13 @@ function showSettings()
   end
 
   local searchEntries = {
-    { label = t("General Settings"), keys = "general dictation continuous actions menu clipboard space new line append opening", open = function() showGeneralSettingsDialog() end },
+    { label = t("General Settings"), keys = "general dictation continuous actions menu clipboard space new line append opening silence timeout", open = function() showGeneralSettingsDialog() end },
     { label = t("Continuous voice dictation") .. " -> " .. t("General Settings"), keys = "continuous voice dictation auto listen hands free", open = function() showGeneralSettingsDialog() end },
+    { label = t("Voice Silence Timeout") .. " -> " .. t("General Settings"), keys = "voice silence timeout delay pause wait", open = function() showGeneralSettingsDialog() end },
     { label = t("Show actions menu instead of starting dictation") .. " -> " .. t("General Settings"), keys = "actions menu custom mode start dictation", open = function() showGeneralSettingsDialog() end },
     { label = t("What do you want to add in the last of the text") .. " -> " .. t("General Settings"), keys = "append end nothing space new line newline", open = function() showGeneralSettingsDialog() end },
     { label = t("Copy result text to clipboard") .. " -> " .. t("General Settings"), keys = "copy clipboard auto unavailable textbox", open = function() showGeneralSettingsDialog() end },
-    { label = t("Customize Action Menu") .. " -> " .. t("General Settings"), keys = "customize action menu reorder hide show toggle rename dictation enhance chat settings", open = function() showCustomizeActionMenuDialog() end },
+    { label = t("Customize Action Menu") .. " -> " .. t("General Settings"), keys = "customize action menu reorder hide show toggle rename dictation enhance chat settings history presets", open = function() showCustomizeActionMenuDialog() end },
     { label = t("Configuration of Opening Settings"), keys = "configuration opening trigger double tap focus textbox", open = function() showConfigurationDialog() end },
     { label = t("Language & Translation Settings"), keys = "language translation source target swap", open = function() showLanguageSettingsDialog() end },
     { label = t("Selected Source Language") .. " -> " .. t("Language & Translation Settings"), keys = "source language speech input voice", open = function() showLanguageSettingsDialog() end },
@@ -3242,18 +2714,20 @@ function showSettings()
     { label = t("Custom API Configuration"), keys = "custom api key base url model fallback secondary test", open = function() showCustomAPIDialog() end },
     { label = t("Selected mode for text style.") .. " -> " .. t("AI & Model Settings"), keys = "text style mode normal professional friendly formal casual concise detailed persuasive creative academic polite poetic humorous sarcastic objective empathetic direct elegant simplistic inspirational dramatic polish telegram custom", open = function() showTextStyleDialog() end },
     { label = t("Apply selected text style in Chat with AI") .. " -> " .. t("AI & Model Settings"), keys = "chat style apply text style", open = function() showAISettingsDialog() end },
-    { label = t("Custom Style") .. " -> " .. t("AI & Model Settings"), keys = "custom text style prompt", open = function() showCustomStyleEditorDialog() end },
+    { label = t("Custom Style") .. " -> " .. t("AI & Model Settings"), keys = "custom text style prompt library", open = function() showCustomStyleEditorDialog() end },
+    { label = t("Quick Presets") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "preset profile bundle save switch", open = function() showPresetsDialog() end },
+    { label = t("Dictation History & Undo") .. " -> " .. t("Tools, Dictionary & Backup"), keys = "history undo raw restyle log recent", open = function() showHistoryDialog() end },
     { label = t("Provide context for AI always") .. " -> " .. t("AI & Model Settings"), keys = "provide context ai prompt always", open = function() showAISettingsDialog() end },
-    { label = t("Add Emojis to the result text") .. " -> " .. t("AI & Model Settings"), keys = "emoji suggest selective add emojis", open = function() showAISettingsDialog() end },
+    { label = t("Add Emojis to the result text") .. " -> " .. t("AI & Model Settings"), keys = "emoji suggest selective add emojis guard", open = function() showAISettingsDialog() end },
     { label = t("Feedback, Sound & UI Settings"), keys = "feedback tts announce speak vibrate sound audio ui language", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Announce the text after inserting into the text box") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "tts announce speak insert", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Vibrate on Start and End") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "vibrate vibration start end haptic", open = function() showFeedbackUISettingsDialog() end },
     { label = t("Play sound at the beginning and end of dictation") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "sound play audio dictation settings", open = function() showFeedbackUISettingsDialog() end },
-    { label = t("Select user interface language") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "ui user interface language app language english hindi spanish arabic", open = function() showFeedbackUISettingsDialog() end },
-    { label = t("Tools, Dictionary & Backup"), keys = "tools chat dictionary backup restore", open = function() showToolsBackupDialog() end },
-    { label = t("Chat with AI"), keys = "chat ai ask chatgpt conversation", open = function() safeChatDialog() end },
+    { label = t("Select user interface language") .. " -> " .. t("Feedback, Sound & UI Settings"), keys = "ui user interface language app language english hindi nepali spanish arabic", open = function() showFeedbackUISettingsDialog() end },
+    { label = t("Tools, Dictionary & Backup"), keys = "tools chat dictionary backup restore history presets", open = function() showToolsBackupDialog() end },
+    { label = t("Chat with AI"), keys = "chat ai ask chatgpt conversation multi turn insert", open = function() safeChatDialog() end },
     { label = t("Word Dictionary"), keys = "word dictionary replace add vocabulary", open = function() showWordDictionaryDialog() end },
-    { label = t("Backup and Restore"), keys = "backup restore json export import", open = function() showBackupRestoreDialog() end },
+    { label = t("Backup and Restore"), keys = "backup restore json export import share", open = function() showBackupRestoreDialog() end },
     { label = t("Updates & What's New"), keys = "update updater check latest version whats new changelog download auto", open = function() showUpdateAndWhatsNewDialog() end },
     { label = t("Developers"), keys = "developer sandeep ghimeere nepal copyright telegram whatsapp email contact channel", open = function() showDevelopersDialog() end },
     { label = t("Reset Settings"), keys = "reset clear default factory settings", open = function() showConfirmationDialog() end },
@@ -3478,12 +2952,12 @@ function showSettings()
         end, 1),
         btn(t("Back"), "#475569", function()
           vibrate()
-          if tbl then tbl.dismiss() end
+          if settingsMainDlg then settingsMainDlg.dismiss() end
         end, 1),
       },
     },
   }
-  tbl = dlgCreate("Quick AI Dictation", menuLayout)
+  settingsMainDlg = dlgCreate("Quick AI Dictation", menuLayout)
   if settings_search_input then
     settings_search_input.addTextChangedListener({
       onTextChanged = function(seq)
@@ -3555,7 +3029,7 @@ function showSettings()
 end
 
 function showConfigurationDialog()
-  v6 = dlgCreate(t("Configuration of Opening Settings"), {
+  openingConfigDlg = dlgCreate(t("Configuration of Opening Settings"), {
     ScrollView,
     layout_width = "fill",
     layout_height = "fill",
@@ -3581,9 +3055,7 @@ function showConfigurationDialog()
           textColor = "#FFFFFF",
           textSize = 14,
           padding = "10dp",
-          onClick = function()
-            vibrate()
-          end,
+          onClick = function() vibrate() end,
         },
         {
           RadioButton,
@@ -3594,9 +3066,7 @@ function showConfigurationDialog()
           textColor = "#FFFFFF",
           textSize = 14,
           padding = "10dp",
-          onClick = function()
-            vibrate()
-          end,
+          onClick = function() vibrate() end,
         },
         {
           RadioButton,
@@ -3607,9 +3077,7 @@ function showConfigurationDialog()
           textColor = "#FFFFFF",
           textSize = 14,
           padding = "10dp",
-          onClick = function()
-            vibrate()
-          end,
+          onClick = function() vibrate() end,
         },
       },
       {
@@ -3620,350 +3088,130 @@ function showConfigurationDialog()
         layout_marginTop = "20dp",
         btn(t("Save"), "#4CAF50", function()
           vibrate()
-          local v48 = config_radio_group.getCheckedRadioButtonId()
-          local text9 = "text_box_not_available"
-          local v49 = text_box_not_available.getId()
-          if v48 == v49 then
-            text9 = "text_box_not_available"
-          else
-            v49 = text_box_available_double_tap.getId()
-            if v48 == v49 then
-              text9 = "text_box_available_double_tap"
-            else
-              v49 = focus_not_on_text_box.getId()
-              if v48 == v49 then
-                text9 = "focus_not_on_text_box"
-              end
-            end
+          local checkedId = config_radio_group.getCheckedRadioButtonId()
+          local mode = "text_box_not_available"
+          if checkedId == text_box_not_available.getId() then
+            mode = "text_box_not_available"
+          elseif checkedId == text_box_available_double_tap.getId() then
+            mode = "text_box_available_double_tap"
+          elseif checkedId == focus_not_on_text_box.getId() then
+            mode = "focus_not_on_text_box"
           end
-          v49 = settings
-          v49.openingConfiguration = text9
-          save("opening_configuration", text9)
+          settings.openingConfiguration = mode
+          save("opening_configuration", mode)
           service.speak(t("Configuration saved successfully"))
-          v6.dismiss()
+          openingConfigDlg.dismiss()
         end, 1),
         btn(t("Back"), "#475569", function()
           vibrate()
-          v6.dismiss()
+          openingConfigDlg.dismiss()
         end, 1),
       },
     },
   })
   if settings.openingConfiguration == "text_box_not_available" then
     text_box_not_available.setChecked(true)
+  elseif settings.openingConfiguration == "text_box_available_double_tap" then
+    text_box_available_double_tap.setChecked(true)
+  elseif settings.openingConfiguration == "focus_not_on_text_box" then
+    focus_not_on_text_box.setChecked(true)
   else
-    if settings.openingConfiguration == "text_box_available_double_tap" then
-      text_box_available_double_tap.setChecked(true)
-    else
-      if settings.openingConfiguration == "focus_not_on_text_box" then
-        focus_not_on_text_box.setChecked(true)
-      else
-        text_box_not_available.setChecked(true)
-      end
-    end
+    text_box_not_available.setChecked(true)
   end
 end
 
-function backupSettings()
-  ensureDirExists(text4)
-  local v40 = {}
-  for v45, v46 in pairs(settings) do
-    v40[v45] = v46
+function backupSettings(isAutoPreUpdate)
+  ensureDirExists(dataDir)
+  local exportData = {}
+  for k, val in pairs(settings) do
+    exportData[k] = val
   end
-  v40.new_line_option = tbl3.getString("new_line_option", "nothing")
-  v40.recent_languages = table.concat(recentLanguages, ",")
-  v40.word_dictionary = v37
-  v40.custom_action_menu_json = tbl3.getString("custom_action_menu_json", "")
-  local payloadJson = cjson.encode(v40)
-  local v41 = text4 .. "Quick AI Dictation Backup.json"
-  local text6 = io.open(v41, "w")
-  if not text6 and v36 and v36 ~= "" then
-    ensureDirExists(v36)
-    text6 = io.open(v36 .. "Quick AI Dictation Backup.json", "w")
+  exportData.new_line_option = prefs.getString("new_line_option", "nothing")
+  exportData.recent_languages = table.concat(recentLanguages, ",")
+  exportData.word_dictionary = wordDict
+  exportData.custom_action_menu_json = prefs.getString("custom_action_menu_json", settings.customActionMenuJson or "")
+  exportData.custom_styles_json = prefs.getString("custom_styles_json", settings.customStylesJson or "")
+  exportData.saved_profiles_json = prefs.getString("saved_profiles_json", settings.savedProfilesJson or "")
+  exportData.speech_timeout_ms = tostring(tonumber(settings.speechTimeoutMs) or 0)
+
+  local payloadJson = cjson.encode(exportData)
+  local fileName = isAutoPreUpdate and "Quick AI Dictation Pre-Update Backup.json" or "Quick AI Dictation Backup.json"
+  local targetPath = dataDir .. fileName
+  local f = io.open(targetPath, "w")
+  if not f and pluginDir and pluginDir ~= "" then
+    ensureDirExists(pluginDir)
+    targetPath = pluginDir .. fileName
+    f = io.open(targetPath, "w")
   end
-  if text6 then
-    text6:write(payloadJson)
-    text6:close()
-    return true
+  if f then
+    f:write(payloadJson)
+    f:close()
+    return true, payloadJson
   end
-  return false
+  return false, nil
 end
 
 function restoreSettings()
-  local text7
-  local v42 = io.open(text4 .. "Quick AI Dictation Backup.json", "r")
-  if not v42 and v36 and v36 ~= "" then
-    v42 = io.open(v36 .. "Quick AI Dictation Backup.json", "r")
+  local f = io.open(dataDir .. "Quick AI Dictation Backup.json", "r")
+  if not f and pluginDir and pluginDir ~= "" then
+    f = io.open(pluginDir .. "Quick AI Dictation Backup.json", "r")
   end
-  if not v42 then
-    return false, "Backup file not found"
+  if not f then
+    return false, t("Backup file not found")
   end
-  local v43 = v42:read("*all")
-  v42:close()
-  local v44 = v43
-  text6, text7 = pcall(cjson.decode, v44)
-  if not text6 then
+  local raw = f:read("*all")
+  f:close()
+  local okDec, decoded = pcall(cjson.decode, raw)
+  if not okDec or type(decoded) ~= "table" then
     return false, "Invalid backup file format"
   end
-  v44 = settings
-  local text8 = text7.selectedLanguage
-  if not text8 then
-    text8 = text7.selected_language
-    if not text8 then
-      text8 = "English (United States)"
-    end
+
+  local function pickBool(camel, snake, def)
+    if decoded[camel] ~= nil then return decoded[camel] end
+    if decoded[snake] ~= nil then return decoded[snake] end
+    return def
   end
-  v44.selectedLanguage = text8
-  v44 = settings
-  text8 = text7.selectedTargetLanguage
-  if not text8 then
-    text8 = text7.selected_target_language
-    if not text8 then
-      text8 = "English (United States)"
-    end
+
+  settings.selectedLanguage = decoded.selectedLanguage or decoded.selected_language or "English (United States)"
+  settings.selectedTargetLanguage = decoded.selectedTargetLanguage or decoded.selected_target_language or "English (United States)"
+  settings.selectedModel = normalizeDefaultAIModel(decoded.selectedModel or decoded.selected_model or DEFAULT_PROVIDER_NAME)
+  settings.selectedMode = normalizeTextStyle(decoded.selectedMode or decoded.selected_mode or "normal")
+  settings.customStylePrompt = decoded.customStylePrompt or decoded.custom_style_prompt or ""
+  settings.recentTextStyles = decoded.recentTextStyles or decoded.recent_text_styles or ""
+  settings.customStylesJson = decoded.customStylesJson or decoded.custom_styles_json or ""
+  settings.savedProfilesJson = decoded.savedProfilesJson or decoded.saved_profiles_json or ""
+  settings.speechTimeoutMs = tonumber(decoded.speechTimeoutMs or decoded.speech_timeout_ms or 0) or 0
+  settings.customBaseUrl = decoded.customBaseUrl or decoded.custom_base_url or ""
+  settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
+  settings.customModel = decoded.customModel or decoded.custom_model or "gpt-4o-mini"
+  settings.customFallbackBaseUrl = decoded.customFallbackBaseUrl or decoded.custom_fallback_base_url or ""
+  settings.customFallbackApiKey = decoded.customFallbackApiKey or decoded.custom_fallback_api_key or ""
+  settings.customFallbackModel = decoded.customFallbackModel or decoded.custom_fallback_model or "gpt-4o-mini"
+  settings.fallbackToDefaultAI = (pickBool("fallbackToDefaultAI", "fallback_to_default_ai", true) ~= false)
+  settings.currentUILang = decoded.currentUILang or decoded.selected_ui_language or "English"
+  settings.autoCopyWhenTextBoxUnavailable = pickBool("autoCopyWhenTextBoxUnavailable", "auto_copy_when_textbox_unavailable", false)
+  settings.copyToClipboard = pickBool("copyToClipboard", "copy_to_clipboard", false)
+  settings.useAIMode = pickBool("useAIMode", "use_ai_mode", true)
+  settings.addEmoji = pickBool("addEmoji", "add_emoji", true)
+  settings.selectiveEmojiMode = pickBool("selectiveEmojiMode", "selective_emoji_mode", false)
+  settings.playSound = pickBool("playSound", "play_sound", true)
+  settings.vibrateOnStartEnd = pickBool("vibrateOnStartEnd", "vibrate_on_start_end", true)
+  settings.translateText = pickBool("translateText", "translate_text", false)
+  settings.useContinuousVoiceDictation = pickBool("useContinuousVoiceDictation", "use_continuous_voice_dictation", false)
+  settings.useCustomMode = pickBool("useCustomMode", "use_custom_mode", false)
+  settings.provideContextForAI = pickBool("provideContextForAI", "provide_context_for_ai", false)
+  settings.announceTTS = pickBool("announceTTS", "announce_tts", true)
+  settings.useCustomAPI = pickBool("useCustomAPI", "use_custom_api", false)
+  settings.playSettingsSound = pickBool("playSettingsSound", "play_settings_sound", true)
+  settings.applyStyleInChat = (pickBool("applyStyleInChat", "apply_style_in_chat", false) == true)
+  settings.smartEmojiGuard = (pickBool("smartEmojiGuard", "smart_emoji_guard", true) ~= false)
+  settings.autoCheckUpdates = (pickBool("autoCheckUpdates", "auto_check_updates", true) ~= false)
+
+  if decoded.word_dictionary then
+    wordDict = decoded.word_dictionary
+    saveWordDictionary()
   end
-  v44.selectedTargetLanguage = text8
-  v44 = settings
-  text8 = text7.selectedModel
-  if not text8 then
-    text8 = text7.selected_model
-    if not text8 then
-      text8 = DEFAULT_PROVIDER_NAME
-    end
-  end
-  v44.selectedModel = normalizeDefaultAIModel(text8)
-  v44 = settings
-  text8 = text7.selectedMode
-  if not text8 then
-    text8 = text7.selected_mode
-    if not text8 then
-      text8 = "normal"
-    end
-  end
-  v44.selectedMode = text8
-  v44 = settings
-  v44.customBaseUrl = text7.customBaseUrl or text7.custom_base_url or ""
-  v44.customApiKey = text7.customApiKey or text7.custom_api_key or text7.customGeminiAPI or text7.custom_gemini_api or ""
-  v44.customModel = text7.customModel or text7.custom_model or "gpt-4o-mini"
-  v44.customFallbackBaseUrl = text7.customFallbackBaseUrl or text7.custom_fallback_base_url or ""
-  v44.customFallbackApiKey = text7.customFallbackApiKey or text7.custom_fallback_api_key or ""
-  v44.customFallbackModel = text7.customFallbackModel or text7.custom_fallback_model or "gpt-4o-mini"
-  if text7.fallbackToDefaultAI ~= nil then
-    v44.fallbackToDefaultAI = (text7.fallbackToDefaultAI ~= false)
-  elseif text7.fallback_to_default_ai ~= nil then
-    v44.fallbackToDefaultAI = (text7.fallback_to_default_ai ~= false)
-  else
-    v44.fallbackToDefaultAI = true
-  end
-  v44 = settings
-  text8 = text7.currentUILang
-  if not text8 then
-    text8 = text7.selected_ui_language
-    if not text8 then
-      text8 = "English"
-    end
-  end
-  v44.currentUILang = text8
-  v44 = text7.autoCopyWhenTextBoxUnavailable
-  if v44 ~= nil then
-    v44 = settings
-    v44.autoCopyWhenTextBoxUnavailable = text7.autoCopyWhenTextBoxUnavailable
-  else
-    v44 = text7.auto_copy_when_textbox_unavailable
-    if v44 ~= nil then
-      v44 = settings
-      v44.autoCopyWhenTextBoxUnavailable = text7.auto_copy_when_textbox_unavailable
-    else
-      v44 = settings
-      v44.autoCopyWhenTextBoxUnavailable = false
-    end
-  end
-  v44 = text7.copyToClipboard
-  if v44 ~= nil then
-    v44 = settings
-    v44.copyToClipboard = text7.copyToClipboard
-  else
-    v44 = text7.copy_to_clipboard
-    if v44 ~= nil then
-      v44 = settings
-      v44.copyToClipboard = text7.copy_to_clipboard
-    else
-      v44 = settings
-      v44.copyToClipboard = false
-    end
-  end
-  v44 = text7.useAIMode
-  if v44 ~= nil then
-    v44 = settings
-    v44.useAIMode = text7.useAIMode
-  else
-    v44 = text7.use_ai_mode
-    if v44 ~= nil then
-      v44 = settings
-      v44.useAIMode = text7.use_ai_mode
-    else
-      v44 = settings
-      v44.useAIMode = true
-    end
-  end
-  v44 = text7.addEmoji
-  if v44 ~= nil then
-    v44 = settings
-    v44.addEmoji = text7.addEmoji
-  else
-    v44 = text7.add_emoji
-    if v44 ~= nil then
-      v44 = settings
-      v44.addEmoji = text7.add_emoji
-    else
-      v44 = settings
-      v44.addEmoji = true
-    end
-  end
-  v44 = text7.selectiveEmojiMode
-  if v44 ~= nil then
-    v44 = settings
-    v44.selectiveEmojiMode = text7.selectiveEmojiMode
-  else
-    v44 = text7.selective_emoji_mode
-    if v44 ~= nil then
-      v44 = settings
-      v44.selectiveEmojiMode = text7.selective_emoji_mode
-    else
-      v44 = settings
-      v44.selectiveEmojiMode = false
-    end
-  end
-  v44 = text7.playSound
-  if v44 ~= nil then
-    v44 = settings
-    v44.playSound = text7.playSound
-  else
-    v44 = text7.play_sound
-    if v44 ~= nil then
-      v44 = settings
-      v44.playSound = text7.play_sound
-    else
-      v44 = settings
-      v44.playSound = true
-    end
-  end
-  v44 = text7.vibrateOnStartEnd
-  if v44 ~= nil then
-    v44 = settings
-    v44.vibrateOnStartEnd = text7.vibrateOnStartEnd
-  else
-    v44 = text7.vibrate_on_start_end
-    if v44 ~= nil then
-      v44 = settings
-      v44.vibrateOnStartEnd = text7.vibrate_on_start_end
-    else
-      v44 = settings
-      v44.vibrateOnStartEnd = true
-    end
-  end
-  v44 = text7.translateText
-  if v44 ~= nil then
-    v44 = settings
-    v44.translateText = text7.translateText
-  else
-    v44 = text7.translate_text
-    if v44 ~= nil then
-      v44 = settings
-      v44.translateText = text7.translate_text
-    else
-      v44 = settings
-      v44.translateText = false
-    end
-  end
-  v44 = text7.useContinuousVoiceDictation
-  if v44 ~= nil then
-    v44 = settings
-    v44.useContinuousVoiceDictation = text7.useContinuousVoiceDictation
-  else
-    v44 = text7.use_continuous_voice_dictation
-    if v44 ~= nil then
-      v44 = settings
-      v44.useContinuousVoiceDictation = text7.use_continuous_voice_dictation
-    else
-      v44 = settings
-      v44.useContinuousVoiceDictation = false
-    end
-  end
-  v44 = text7.useCustomMode
-  if v44 ~= nil then
-    v44 = settings
-    v44.useCustomMode = text7.useCustomMode
-  else
-    v44 = text7.use_custom_mode
-    if v44 ~= nil then
-      v44 = settings
-      v44.useCustomMode = text7.use_custom_mode
-    else
-      v44 = settings
-      v44.useCustomMode = false
-    end
-  end
-  v44 = text7.provideContextForAI
-  if v44 ~= nil then
-    v44 = settings
-    v44.provideContextForAI = text7.provideContextForAI
-  else
-    v44 = text7.provide_context_for_ai
-    if v44 ~= nil then
-      v44 = settings
-      v44.provideContextForAI = text7.provide_context_for_ai
-    else
-      v44 = settings
-      v44.provideContextForAI = false
-    end
-  end
-  v44 = text7.announceTTS
-  if v44 ~= nil then
-    v44 = settings
-    v44.announceTTS = text7.announceTTS
-  else
-    v44 = text7.announce_tts
-    if v44 ~= nil then
-      v44 = settings
-      v44.announceTTS = text7.announce_tts
-    else
-      v44 = settings
-      v44.announceTTS = true
-    end
-  end
-  v44 = text7.useCustomAPI
-  if v44 ~= nil then
-    v44 = settings
-    v44.useCustomAPI = text7.useCustomAPI
-  else
-    v44 = text7.use_custom_api
-    if v44 ~= nil then
-      v44 = settings
-      v44.useCustomAPI = text7.use_custom_api
-    else
-      v44 = settings
-      v44.useCustomAPI = false
-    end
-  end
-  v44 = text7.playSettingsSound
-  if v44 ~= nil then
-    v44 = settings
-    v44.playSettingsSound = text7.playSettingsSound
-  else
-    v44 = text7.play_settings_sound
-    if v44 ~= nil then
-      v44 = settings
-      v44.playSettingsSound = text7.play_settings_sound
-    else
-      v44 = settings
-      v44.playSettingsSound = true
-    end
-  end
-  if text7.word_dictionary then
-    v37 = text7.word_dictionary
-    v29()
-  end
+
   save("selected_language", settings.selectedLanguage)
   save("selected_target_language", settings.selectedTargetLanguage)
   save("selected_model", settings.selectedModel)
@@ -3974,127 +3222,97 @@ function restoreSettings()
   save("play_sound", settings.playSound)
   save("vibrate_on_start_end", settings.vibrateOnStartEnd)
   save("translate_text", settings.translateText)
-  save("selected_mode", normalizeTextStyle(settings.selectedMode))
-  save("custom_style_prompt", text7.customStylePrompt or text7.custom_style_prompt or settings.customStylePrompt or "")
-  save("recent_text_styles", text7.recentTextStyles or text7.recent_text_styles or settings.recentTextStyles or "")
-  if text7.applyStyleInChat ~= nil then
-    save("apply_style_in_chat", text7.applyStyleInChat == true)
-  elseif text7.apply_style_in_chat ~= nil then
-    save("apply_style_in_chat", text7.apply_style_in_chat == true)
-  end
-  if text7.smartEmojiGuard ~= nil then
-    save("smart_emoji_guard", text7.smartEmojiGuard ~= false)
-  elseif text7.smart_emoji_guard ~= nil then
-    save("smart_emoji_guard", text7.smart_emoji_guard ~= false)
-  end
+  save("selected_mode", settings.selectedMode)
+  save("custom_style_prompt", settings.customStylePrompt)
+  save("custom_styles_json", settings.customStylesJson)
+  save("saved_profiles_json", settings.savedProfilesJson)
+  save("recent_text_styles", settings.recentTextStyles)
+  save("apply_style_in_chat", settings.applyStyleInChat)
+  save("smart_emoji_guard", settings.smartEmojiGuard)
+  save("speech_timeout_ms", tostring(settings.speechTimeoutMs))
   save("use_continuous_voice_dictation", settings.useContinuousVoiceDictation)
   save("use_custom_mode", settings.useCustomMode)
   save("provide_context_for_ai", settings.provideContextForAI)
   save("announce_tts", settings.announceTTS)
   save("use_custom_api", settings.useCustomAPI)
-  save("custom_base_url", settings.customBaseUrl or "")
-  save("custom_api_key", settings.customApiKey or "")
-  save("custom_model", settings.customModel or "gpt-4o-mini")
-  save("custom_fallback_base_url", settings.customFallbackBaseUrl or "")
-  save("custom_fallback_api_key", settings.customFallbackApiKey or "")
-  save("custom_fallback_model", settings.customFallbackModel or "gpt-4o-mini")
-  save("fallback_to_default_ai", settings.fallbackToDefaultAI ~= false)
-  if text7.autoCheckUpdates ~= nil then
-    save("auto_check_updates", text7.autoCheckUpdates ~= false)
-  elseif text7.auto_check_updates ~= nil then
-    save("auto_check_updates", text7.auto_check_updates ~= false)
-  end
+  save("custom_base_url", settings.customBaseUrl)
+  save("custom_api_key", settings.customApiKey)
+  save("custom_model", settings.customModel)
+  save("custom_fallback_base_url", settings.customFallbackBaseUrl)
+  save("custom_fallback_api_key", settings.customFallbackApiKey)
+  save("custom_fallback_model", settings.customFallbackModel)
+  save("fallback_to_default_ai", settings.fallbackToDefaultAI)
+  save("auto_check_updates", settings.autoCheckUpdates)
   save("selected_ui_language", settings.currentUILang)
   save("play_settings_sound", settings.playSettingsSound)
-  text8 = "auto_copy_when_textbox_unavailable"
   save("auto_copy_when_textbox_unavailable", settings.autoCopyWhenTextBoxUnavailable)
-  if text7.new_line_option then
-    save("new_line_option", text7.new_line_option)
+  if decoded.new_line_option then
+    save("new_line_option", decoded.new_line_option)
   end
-  if text7.custom_action_menu_json ~= nil then
-    save("custom_action_menu_json", tostring(text7.custom_action_menu_json))
-  elseif text7.customActionMenuJson ~= nil then
-    save("custom_action_menu_json", tostring(text7.customActionMenuJson))
+  if decoded.custom_action_menu_json ~= nil then
+    save("custom_action_menu_json", tostring(decoded.custom_action_menu_json))
+  elseif decoded.customActionMenuJson ~= nil then
+    save("custom_action_menu_json", tostring(decoded.customActionMenuJson))
   end
-  if text7.recent_languages then
-    save("recent_languages", text7.recent_languages)
+  if decoded.recent_languages then
+    save("recent_languages", decoded.recent_languages)
     recentLanguages = {}
-    for v48 in text7.recent_languages:gmatch("[^,]+") do
-      table.insert(recentLanguages, v48)
+    for lang in decoded.recent_languages:gmatch("[^,]+") do
+      table.insert(recentLanguages, lang)
     end
   end
   reloadAllSettingsFromPreferences()
-  v18()
-  return true, "Settings restored successfully"
+  loadTranslationStrings()
+  return true, t("Settings restored successfully")
 end
 
 function reloadAllSettingsFromPreferences()
-  local v40 = settings
-  v40.selectedLanguage = tbl3.getString("selected_language", "English (United States)")
-  v40 = settings
-  v40.selectedTargetLanguage = tbl3.getString("selected_target_language", "English (United States)")
-  v40 = settings
-  v40.selectedModel = normalizeDefaultAIModel(tbl3.getString("selected_model", DEFAULT_PROVIDER_NAME))
-  v40 = settings
-  v40.copyToClipboard = tbl3.getBoolean("copy_to_clipboard", false)
-  v40 = settings
-  v40.useAIMode = tbl3.getBoolean("use_ai_mode", true)
-  v40 = settings
-  v40.addEmoji = tbl3.getBoolean("add_emoji", true)
-  v40 = settings
-  v40.selectiveEmojiMode = tbl3.getBoolean("selective_emoji_mode", false)
-  v40 = settings
-  v40.playSound = tbl3.getBoolean("play_sound", true)
-  v40 = settings
-  v40.vibrateOnStartEnd = tbl3.getBoolean("vibrate_on_start_end", true)
-  v40 = settings
-  v40.translateText = tbl3.getBoolean("translate_text", false)
-  v40 = settings
-  v40.selectedMode = normalizeTextStyle(tbl3.getString("selected_mode", "normal"))
-  v40.customStylePrompt = tbl3.getString("custom_style_prompt", "")
-  v40.recentTextStyles = tbl3.getString("recent_text_styles", "")
-  v40.applyStyleInChat = tbl3.getBoolean("apply_style_in_chat", false)
-  v40.smartEmojiGuard = tbl3.getBoolean("smart_emoji_guard", true)
-  v40 = settings
-  v40.useContinuousVoiceDictation = tbl3.getBoolean("use_continuous_voice_dictation", false)
-  v40 = settings
-  v40.useCustomMode = tbl3.getBoolean("use_custom_mode", false)
-  v40 = settings
-  v40.provideContextForAI = tbl3.getBoolean("provide_context_for_ai", false)
-  v40 = settings
-  v40.announceTTS = tbl3.getBoolean("announce_tts", true)
-  v40 = settings
-  v40.useCustomAPI = tbl3.getBoolean("use_custom_api", false)
-  v40 = settings
-  v40.customBaseUrl = tbl3.getString("custom_base_url", "")
-  v40.customApiKey = tbl3.getString("custom_api_key", tbl3.getString("custom_gemini_api", ""))
-  v40.customModel = tbl3.getString("custom_model", "gpt-4o-mini")
-  v40.customFallbackBaseUrl = tbl3.getString("custom_fallback_base_url", "")
-  v40.customFallbackApiKey = tbl3.getString("custom_fallback_api_key", "")
-  v40.customFallbackModel = tbl3.getString("custom_fallback_model", "gpt-4o-mini")
-  v40.fallbackToDefaultAI = tbl3.getBoolean("fallback_to_default_ai", true)
-  v40 = settings
-  v40.currentUILang = tbl3.getString("selected_ui_language", "English")
-  v40 = settings
-  v40.playSettingsSound = tbl3.getBoolean("play_settings_sound", true)
-  v40 = settings
-  v40.autoCopyWhenTextBoxUnavailable = tbl3.getBoolean("auto_copy_when_textbox_unavailable", false)
-  v40 = settings
-  v40.customActionMenuJson = tbl3.getString("custom_action_menu_json", "")
-  v40 = settings
-  v40.autoCheckUpdates = tbl3.getBoolean("auto_check_updates", true)
+  settings.selectedLanguage = prefs.getString("selected_language", "English (United States)")
+  settings.selectedTargetLanguage = prefs.getString("selected_target_language", "English (United States)")
+  settings.selectedModel = normalizeDefaultAIModel(prefs.getString("selected_model", DEFAULT_PROVIDER_NAME))
+  settings.copyToClipboard = prefs.getBoolean("copy_to_clipboard", false)
+  settings.useAIMode = prefs.getBoolean("use_ai_mode", true)
+  settings.addEmoji = prefs.getBoolean("add_emoji", true)
+  settings.selectiveEmojiMode = prefs.getBoolean("selective_emoji_mode", false)
+  settings.playSound = prefs.getBoolean("play_sound", true)
+  settings.vibrateOnStartEnd = prefs.getBoolean("vibrate_on_start_end", true)
+  settings.translateText = prefs.getBoolean("translate_text", false)
+  settings.selectedMode = normalizeTextStyle(prefs.getString("selected_mode", "normal"))
+  settings.customStylePrompt = prefs.getString("custom_style_prompt", "")
+  settings.customStylesJson = prefs.getString("custom_styles_json", "")
+  settings.savedProfilesJson = prefs.getString("saved_profiles_json", "")
+  settings.recentTextStyles = prefs.getString("recent_text_styles", "")
+  settings.applyStyleInChat = prefs.getBoolean("apply_style_in_chat", false)
+  settings.smartEmojiGuard = prefs.getBoolean("smart_emoji_guard", true)
+  settings.speechTimeoutMs = tonumber(prefs.getString("speech_timeout_ms", "0")) or 0
+  settings.useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false)
+  settings.useCustomMode = prefs.getBoolean("use_custom_mode", false)
+  settings.provideContextForAI = prefs.getBoolean("provide_context_for_ai", false)
+  settings.announceTTS = prefs.getBoolean("announce_tts", true)
+  settings.useCustomAPI = prefs.getBoolean("use_custom_api", false)
+  settings.customBaseUrl = prefs.getString("custom_base_url", "")
+  settings.customApiKey = prefs.getString("custom_api_key", prefs.getString("custom_gemini_api", ""))
+  settings.customModel = prefs.getString("custom_model", "gpt-4o-mini")
+  settings.customFallbackBaseUrl = prefs.getString("custom_fallback_base_url", "")
+  settings.customFallbackApiKey = prefs.getString("custom_fallback_api_key", "")
+  settings.customFallbackModel = prefs.getString("custom_fallback_model", "gpt-4o-mini")
+  settings.fallbackToDefaultAI = prefs.getBoolean("fallback_to_default_ai", true)
+  settings.currentUILang = prefs.getString("selected_ui_language", "English")
+  settings.playSettingsSound = prefs.getBoolean("play_settings_sound", true)
+  settings.autoCopyWhenTextBoxUnavailable = prefs.getBoolean("auto_copy_when_textbox_unavailable", false)
+  settings.customActionMenuJson = prefs.getString("custom_action_menu_json", "")
+  settings.autoCheckUpdates = prefs.getBoolean("auto_check_updates", true)
 end
 
 function clearAllSettings()
-  v27.clear()
-  v27.apply()
+  prefsEditor.clear()
+  prefsEditor.apply()
   save("custom_action_menu_json", "")
-  v37 = {}
+  wordDict = {}
   recentLanguages = {}
-  local v41 = text4 .. "word_dictionary.txt"
-  local v40 = io.open(v41, "w")
-  if v40 then
-    v40:close()
+  local f = io.open(dataDir .. "word_dictionary.txt", "w")
+  if f then
+    f:close()
   end
   settings = {
     selectedLanguage = "English (United States)",
@@ -4109,9 +3327,12 @@ function clearAllSettings()
     translateText = false,
     selectedMode = "normal",
     customStylePrompt = "",
+    customStylesJson = "",
+    savedProfilesJson = "",
     recentTextStyles = "",
     applyStyleInChat = false,
     smartEmojiGuard = true,
+    speechTimeoutMs = 0,
     useContinuousVoiceDictation = false,
     useCustomMode = false,
     provideContextForAI = false,
@@ -4125,16 +3346,17 @@ function clearAllSettings()
     customFallbackModel = "gpt-4o-mini",
     fallbackToDefaultAI = true,
     currentUILang = "English",
+    openingConfiguration = "text_box_not_available",
     playSettingsSound = true,
     autoCopyWhenTextBoxUnavailable = false,
     customActionMenuJson = "",
     autoCheckUpdates = true,
   }
-  v18()
+  loadTranslationStrings()
 end
 
 function showBackupRestoreDialog()
-  v10 = dlgCreate(t("Backup and Restore"), {
+  backupDlg = dlgCreate(t("Backup and Restore"), {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
@@ -4159,42 +3381,53 @@ function showBackupRestoreDialog()
       btn(t("Backup"), "#4CAF50", function()
         vibrate()
         service.speak(t("Creating backup..."))
-        local v46 = backupSettings()
-        if v46 then
+        local ok = backupSettings()
+        if ok then
           service.speak(t("Backup created successfully"))
         else
           service.speak(t("Failed to create backup"))
         end
       end, 1),
       btn(t("Restore"), "#2196F3", function()
-        local v46, v47, v48
         vibrate()
-        local text9 = "Checking for backup..."
         service.speak(t("Checking for backup..."))
-        v46, v47 = restoreSettings()
-        if v46 then
+        local ok, msg = restoreSettings()
+        if ok then
           service.speak(t("Settings restored successfully"))
-          v10.dismiss()
-          if tbl2 then
-            tbl2.dismiss()
-          end
-          if tbl then
-            tbl.dismiss()
-          end
+          backupDlg.dismiss()
+          if subSettingsDlg then subSettingsDlg.dismiss() end
+          if settingsMainDlg then settingsMainDlg.dismiss() end
         else
-          service.speak(v47 or t("Backup file not found"))
+          service.speak(msg or t("Backup file not found"))
         end
       end, 1),
     },
+    btn(t("Share Backup"), "#0284C7", function()
+      vibrate()
+      local ok, payloadJson = backupSettings()
+      if ok and payloadJson and payloadJson ~= "" then
+        pcall(function()
+          local intent = Intent(Intent.ACTION_SEND)
+          intent.setType("text/plain")
+          intent.putExtra(Intent.EXTRA_SUBJECT, "Quick AI Dictation Backup")
+          intent.putExtra(Intent.EXTRA_TEXT, payloadJson)
+          local chooser = Intent.createChooser(intent, t("Share Backup"))
+          chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          context.startActivity(chooser)
+        end)
+      else
+        service.speak(t("Failed to create backup"))
+      end
+    end),
     btn(t("Back"), "#475569", function()
       vibrate()
-      v10.dismiss()
+      backupDlg.dismiss()
     end),
   })
 end
 
 function showAddWordDialog()
-  v11 = dlgCreate(t("Add a New Word"), {
+  addWordDlg = dlgCreate(t("Add a New Word"), {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
@@ -4249,15 +3482,15 @@ function showAddWordDialog()
       layout_marginTop = "15dp",
       btn(t("Save"), "#4CAF50", function()
         vibrate()
-        local v46 = trim(tostring(original_word_input.getText()))
-        local v47 = trim(tostring(replacement_word_input.getText()))
-        if v46 ~= "" and v47 ~= "" then
-          v37[v46] = v47
-          v29()
+        local orig = trim(tostring(original_word_input.getText()))
+        local repl = trim(tostring(replacement_word_input.getText()))
+        if orig ~= "" and repl ~= "" then
+          wordDict[orig] = repl
+          saveWordDictionary()
           service.speak(t("Word saved successfully"))
-          v11.dismiss()
-          if v12 then
-            v12.dismiss()
+          addWordDlg.dismiss()
+          if wordDictDlg then
+            wordDictDlg.dismiss()
           end
           showWordDictionaryDialog()
         else
@@ -4266,19 +3499,19 @@ function showAddWordDialog()
       end, 1),
       btn(t("Back"), "#475569", function()
         vibrate()
-        v11.dismiss()
+        addWordDlg.dismiss()
       end, 1),
     },
   })
 end
 
 function showWordDictionaryDialog()
-  v28()
-  local v41 = {}
-  for v49, v50 in pairs(v37) do
-    table.insert(v41, v49 .. (" → ") .. v50)
+  loadWordDictionary()
+  local entries = {}
+  for src, repl in pairs(wordDict) do
+    table.insert(entries, src .. " → " .. repl)
   end
-  v12 = dlgCreate(t("Word Dictionary"), {
+  wordDictDlg = dlgCreate(t("Word Dictionary"), {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
@@ -4290,7 +3523,7 @@ function showWordDictionaryDialog()
     end),
     {
       TextView,
-      text = t("Saved Words") .. (" (") .. (#v41) .. ")",
+      text = t("Saved Words") .. " (" .. #entries .. ")",
       layout_width = "fill",
       layout_height = "wrap_content",
       textColor = "#FFFFFF",
@@ -4315,7 +3548,7 @@ function showWordDictionaryDialog()
       layout_margin = "10dp",
       btn(t("Clear All Words"), "#FF5722", function()
         vibrate()
-        v13 = dlgCreate(t("Confirm Clear"), {
+        clearWordsConfirmDlg = dlgCreate(t("Confirm Clear"), {
           LinearLayout,
           orientation = LinearLayout.VERTICAL,
           layout_width = "fill",
@@ -4340,35 +3573,34 @@ function showWordDictionaryDialog()
             layout_marginTop = "15dp",
             btn(t("Yes"), "#F44336", function()
               vibrate()
-              v37 = {}
-              v29()
+              wordDict = {}
+              saveWordDictionary()
               service.speak(t("All words cleared"))
-              v13.dismiss()
-              v12.dismiss()
+              clearWordsConfirmDlg.dismiss()
+              wordDictDlg.dismiss()
               showWordDictionaryDialog()
             end, 1),
             btn(t("No"), "#4CAF50", function()
               vibrate()
-              v13.dismiss()
+              clearWordsConfirmDlg.dismiss()
             end, 1),
           },
         })
       end, 1),
       btn(t("Back"), "#475569", function()
         vibrate()
-        v12.dismiss()
+        wordDictDlg.dismiss()
       end, 1),
     },
   })
-  local v43 = #v41
-  if 0 < v43 then
-    word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, v41))
+  if #entries > 0 then
+    word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, entries))
     word_list_view.setOnItemClickListener({
-      onItemClick = function(parent, view, position, id2)
-        local v53 = v41[position + 1]
-        local v54 = v53:match("(.+) →")
-        if v54 then
-          v14 = dlgCreate(t("Delete Word"), {
+      onItemClick = function(_, _, position, _)
+        local rowStr = entries[position + 1]
+        local keyWord = rowStr:match("(.+) →")
+        if keyWord then
+          deleteWordConfirmDlg = dlgCreate(t("Delete Word"), {
             LinearLayout,
             orientation = LinearLayout.VERTICAL,
             layout_width = "fill",
@@ -4377,9 +3609,7 @@ function showWordDictionaryDialog()
             backgroundColor = "#D32F2F",
             {
               TextView,
-              text = t("Do you want to delete this word?") .. ([[
-
-]]) .. v53,
+              text = t("Do you want to delete this word?") .. "\n" .. rowStr,
               layout_width = "fill",
               layout_height = "wrap_content",
               textColor = "#FFFFFF",
@@ -4395,17 +3625,16 @@ function showWordDictionaryDialog()
               layout_marginTop = "15dp",
               btn(t("Delete"), "#F44336", function()
                 vibrate()
-                local v58 = v54
-                v37[v58] = nil
-                v29()
+                wordDict[keyWord] = nil
+                saveWordDictionary()
                 service.speak(t("Word deleted successfully"))
-                v14.dismiss()
-                v12.dismiss()
+                deleteWordConfirmDlg.dismiss()
+                wordDictDlg.dismiss()
                 showWordDictionaryDialog()
               end, 1),
               btn(t("Cancel"), "#4CAF50", function()
                 vibrate()
-                v14.dismiss()
+                deleteWordConfirmDlg.dismiss()
               end, 1),
             },
           })
@@ -4418,7 +3647,7 @@ function showWordDictionaryDialog()
 end
 
 function showConfirmationDialog()
-  v4 = dlgCreate(t("Alert:"), {
+  resetConfirmDlg = dlgCreate(t("Alert:"), {
     ScrollView,
     layout_width = "fill",
     layout_height = "fill",
@@ -4441,67 +3670,79 @@ function showConfirmationDialog()
         vibrate()
         clearAllSettings()
         service.speak(t("Settings have been reset."))
-        v4.dismiss()
-        pcall(function() if tbl2 then tbl2.dismiss() end end)
-        pcall(function() if tbl then tbl.dismiss() end end)
+        resetConfirmDlg.dismiss()
+        pcall(function() if subSettingsDlg then subSettingsDlg.dismiss() end end)
+        pcall(function() if settingsMainDlg then settingsMainDlg.dismiss() end end)
       end),
       btn(t("Back"), "#475569", function()
         vibrate()
-        v4.dismiss()
+        resetConfirmDlg.dismiss()
       end),
     },
   })
 end
 
 function dismissOpenDialogs()
-  for _, d in ipairs({ tbl2, tbl, val, actionMenuDlg, updateDlg, textStyleDlg, customStyleDlg, v4, v6, v8, v9, v10, v11 }) do
+  local dialogs = {
+    subSettingsDlg, settingsMainDlg, actionPickerDlg, actionMenuDlg, updateDlg,
+    textStyleDlg, customStyleDlg, customStyleItemDlg, presetsDlg, presetItemDlg,
+    historyDlg, historyItemDlg, historyClearConfirmDlg,
+    chatDlg, developersdlg, dialog,
+    resetConfirmDlg, openingConfigDlg, customApiDlg, contextInputDlg,
+    backupDlg, addWordDlg, wordDictDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
+  }
+  for _, d in ipairs(dialogs) do
     pcall(function() if d then d.dismiss() end end)
   end
 end
 
-local v30 = nil
+local tapTicker = nil
+
 function checkOpeningConfiguration()
-  local text6, text7, v42
-  local v40 = os.time()
-  local v41 = settings.openingConfiguration
-  if v41 == "text_box_not_available" then
-    v41 = service.getEditText()
-    if v41 == nil then
+  local now = os.time()
+  local cfg = settings.openingConfiguration
+  if cfg == "text_box_not_available" then
+    local ed = service.getEditText()
+    if ed == nil then
       return "settings_no_ticker"
     end
     return "app"
   end
-  if settings.openingConfiguration == "focus_not_on_text_box" then
+  if cfg == "focus_not_on_text_box" then
     local okCls, clsName = pcall(function() return node and node.className end)
     if okCls and clsName == "android.widget.EditText" then
       return "app"
     end
     return "settings_no_ticker"
   end
-  v41 = settings.openingConfiguration
-  if v41 == "text_box_available_double_tap" then
-    v41 = service.getEditText()
-    if v41 == nil then
+  if cfg == "text_box_available_double_tap" then
+    local ed = service.getEditText()
+    if ed == nil then
       service.speak(t("Text box is not available on the screen."))
       return "no_action"
     end
-    text7 = 0
-    v42 = v40 - tbl3.getLong("last_tap_time", 0)
-    if v42 <= 3 then
-      v27.putLong("last_tap_time", 0)
-      v27.apply()
-      v42 = "settings_immediate"
-      do return v42 end
+    local okLong, lastTap = pcall(function() return prefs.getLong("last_tap_time", 0) end)
+    local prevTap = okLong and tonumber(lastTap) or (tonumber(getPrefString("last_tap_time", "0")) or 0)
+    if (now - prevTap) <= 3 then
+      local okPut = pcall(function()
+        prefsEditor.putLong("last_tap_time", 0)
+        prefsEditor.apply()
+      end)
+      if not okPut then save("last_tap_time", "0") end
+      return "settings_immediate"
     end
-    v27.putLong("last_tap_time", v40)
-    v27.apply()
+    local okPutNow = pcall(function()
+      prefsEditor.putLong("last_tap_time", now)
+      prefsEditor.apply()
+    end)
+    if not okPutNow then save("last_tap_time", tostring(now)) end
     return "app"
   end
   return "settings"
 end
 
 function startApp()
-  v28()
+  loadWordDictionary()
   if settings.useCustomMode then
     showOptionsDialog()
   else
@@ -4510,28 +3751,16 @@ function startApp()
 end
 
 function safeChatDialog()
-  local v40 = type(showChatDialog)
-  if v40 == "function" then
+  if type(showChatDialog) == "function" then
     showChatDialog()
   else
     service.speak(t("Chat feature is not available"))
   end
 end
 
-local okNet, isNetConnected = pcall(function()
-  local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
-  local netInfo = connMgr and connMgr.getActiveNetworkInfo()
-  if netInfo ~= nil then
-    return netInfo.isConnected() == true
-  end
-  return true
-end)
-if okNet and isNetConnected == false and settings.useAIMode then
-  settings.useAIMode = false
-end
 if _G.__QAD_RESTART_TO_SETTINGS then
   _G.__QAD_RESTART_TO_SETTINGS = nil
-  v20()
+  initTTS()
   if settings.playSettingsSound then
     PlaySound("S M.mp3")
   end
@@ -4539,65 +3768,66 @@ if _G.__QAD_RESTART_TO_SETTINGS then
   showSettings()
   return true
 end
-v20()
-v33 = checkOpeningConfiguration()
-if v33 == "settings_no_ticker" then
+
+initTTS()
+local openAction = checkOpeningConfiguration()
+if openAction == "settings_no_ticker" then
   vibrate()
   if settings.playSettingsSound then
     PlaySound("S M.mp3")
   end
   showSettings()
-elseif v33 == "settings_immediate" then
-  if v30 then
-    v30.stop()
-    v30 = nil
+elseif openAction == "settings_immediate" then
+  if tapTicker then
+    tapTicker.stop()
+    tapTicker = nil
   end
   vibrate()
   if settings.playSettingsSound then
     PlaySound("S M.mp3")
   end
   showSettings()
-elseif v33 == "settings" then
-  if v30 then
-    v30.stop()
+elseif openAction == "settings" then
+  if tapTicker then
+    tapTicker.stop()
     vibrate()
     if settings.playSettingsSound then
       PlaySound("S M.mp3")
     end
     showSettings()
-    v30 = nil
+    tapTicker = nil
     return true
   end
-  v30 = Ticker()
-  v30.Period = 3000
-  v30.onTick = function()
-    if v30 then
-      v30.stop()
-      v30 = nil
+  tapTicker = Ticker()
+  tapTicker.Period = 3000
+  tapTicker.onTick = function()
+    if tapTicker then
+      tapTicker.stop()
+      tapTicker = nil
     end
   end
-  v30.start()
+  tapTicker.start()
   vibrate()
   if settings.playSettingsSound then
     PlaySound("S M.mp3")
   end
   showSettings()
-elseif v33 == "app" then
-  if v30 then
-    v30.stop()
-    v30 = nil
+elseif openAction == "app" then
+  if tapTicker then
+    tapTicker.stop()
+    tapTicker = nil
     return true
   end
-  v30 = Ticker()
-  v30.Period = 3000
-  v30.onTick = function()
-    if v30 then
-      v30.stop()
-      v30 = nil
+  tapTicker = Ticker()
+  tapTicker.Period = 3000
+  tapTicker.onTick = function()
+    if tapTicker then
+      tapTicker.stop()
+      tapTicker = nil
     end
   end
-  v30.start()
+  tapTicker.start()
   startApp()
-elseif v33 == "no_action" then
+elseif openAction == "no_action" then
   return true
 end

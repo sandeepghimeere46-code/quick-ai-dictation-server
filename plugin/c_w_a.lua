@@ -34,7 +34,31 @@ function btn(label, bgColor, onClick2, weight)
   return tbl
 end
 
+chatHistory = {}
+lastChatReply = ""
+
 function showChatDialog()
+  local function formatModelHeader(modelLabel)
+    local pName = settings.useCustomAPI and "Custom API" or "Quick Dictate Pro"
+    local header = pName .. " | " .. tostring(modelLabel)
+    if settings.applyStyleInChat and type(getTextStyleDisplayLabel) == "function" then
+      header = header .. " | " .. t("Style") .. ": " .. getTextStyleDisplayLabel(settings.selectedMode)
+    end
+    return header
+  end
+
+  local function formatTranscript()
+    local parts = {}
+    for _, turn in ipairs(chatHistory) do
+      if turn.role == "user" then
+        table.insert(parts, "You: " .. tostring(turn.text or ""))
+      else
+        table.insert(parts, tostring(turn.model or "AI") .. ": " .. tostring(turn.text or ""))
+      end
+    end
+    return table.concat(parts, "\n\n")
+  end
+
   local tbl = { layout_width = "fill", layout_height = "fill", backgroundColor = "#0F172A" }
   local tbl2 = {
     orientation = LinearLayout.VERTICAL,
@@ -43,36 +67,56 @@ function showChatDialog()
     padding = "12dp",
     gravity = "top",
   }
-  local v8 = {
+
+  local actionRow1 = {
     id = "action_buttons_layout",
     orientation = LinearLayout.HORIZONTAL,
     layout_width = "fill",
     layout_height = "wrap_content",
-    visibility = View.GONE,
+    visibility = (#chatHistory > 0 and lastChatReply ~= "") and View.VISIBLE or View.GONE,
   }
-  v8[1] = LinearLayout
-  v8[2] = btn(t("Copy response to Jieshuo clipboard "), "#2196F3", function()
-    local v12 = tostring(response_view.getText())
-    if v12 ~= "" then
-      service.copy(v12)
+  actionRow1[1] = LinearLayout
+  actionRow1[2] = btn(t("Insert into Text Box"), "#16A34A", function()
+    local latest = trim(tostring(lastChatReply or ""))
+    if latest == "" then return end
+    local okEd, ed = pcall(function() return service.getEditText() end)
+    if okEd and ed then
+      local okIns = pcall(function() service.insert(ed, latest) end)
+      if okIns then
+        speak(t("Text inserted"))
+        return
+      end
+    end
+    pcall(function() service.copy(latest) end)
+    speak(t("Text copied to clipboard because text box is not available"))
+  end, 1)
+  actionRow1[3] = btn(t("Copy response to Jieshuo clipboard "), "#2196F3", function()
+    local latest = trim(tostring(lastChatReply or ""))
+    if latest ~= "" then
+      service.copy(latest)
       speak(t("Copied response to jieshuo clipboard."))
     end
   end, 1)
-  v8[3] = btn(t("Share response"), "#FF9800", function()
-    local v12 = tostring(response_view.getText())
-    if v12 ~= "" then
+
+  local actionRow2 = {
+    id = "action_buttons_layout_2",
+    orientation = LinearLayout.HORIZONTAL,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    visibility = (#chatHistory > 0 and lastChatReply ~= "") and View.VISIBLE or View.GONE,
+  }
+  actionRow2[1] = LinearLayout
+  actionRow2[2] = btn(t("Share response"), "#FF9800", function()
+    local latest = trim(tostring(lastChatReply or ""))
+    if latest ~= "" then
       pcall(function()
-        if chatDlg then
-          chatDlg.dismiss()
-        end
-        if type(dismissOpenDialogs) == "function" then
-          dismissOpenDialogs()
-        end
+        if chatDlg then chatDlg.dismiss() end
+        if type(dismissOpenDialogs) == "function" then dismissOpenDialogs() end
       end)
       task(200, function()
         local v16 = Intent(Intent.ACTION_SEND)
         v16.setType("text/plain")
-        v16.putExtra(Intent.EXTRA_TEXT, v12)
+        v16.putExtra(Intent.EXTRA_TEXT, latest)
         local chooser = Intent.createChooser(v16, t("Select an app to share response on."))
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
@@ -80,6 +124,24 @@ function showChatDialog()
       end)
     end
   end, 1)
+  actionRow2[3] = btn(t("Clear Chat"), "#64748B", function()
+    chatHistory = {}
+    lastChatReply = ""
+    pcall(function()
+      if user_message_view then
+        user_message_view.setText("")
+        user_message_view.setVisibility(View.GONE)
+      end
+      if response_view then
+        response_view.setText("")
+        response_view.setVisibility(View.GONE)
+      end
+      if action_buttons_layout then action_buttons_layout.setVisibility(View.GONE) end
+      if action_buttons_layout_2 then action_buttons_layout_2.setVisibility(View.GONE) end
+    end)
+    speak(t("Chat cleared"))
+  end, 1)
+
   local v9 = {
     EditText,
     id = "message_input",
@@ -95,7 +157,6 @@ function showChatDialog()
     layout_width = "fill",
     layout_height = "wrap_content",
   }
-  local val = btn
   v10[1] = LinearLayout
   v10[2] = btn(t("Voice input"), "#4CAF50", function()
     if type(startChatVoiceInput) == "function" then
@@ -121,18 +182,18 @@ function showChatDialog()
       speak(t("Please enter message first."))
     end
   end, 1)
-  v10[4] = val(t("Back"), "#F44336", function()
+  v10[4] = btn(t("Back"), "#F44336", function()
     chatDlg.dismiss()
   end, 1)
+
   local currentModelName = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
-  local providerLabel = settings.useCustomAPI and "Custom API" or "Quick Dictate Pro"
   tbl2[1] = LinearLayout
   tbl2[2] = {
     TextView,
     id = "active_model_view",
     layout_width = "fill",
     layout_height = "wrap_content",
-    text = providerLabel .. " | " .. tostring(currentModelName),
+    text = formatModelHeader(currentModelName),
     textColor = "#38BDF8",
     padding = "8dp",
   }
@@ -153,32 +214,35 @@ function showChatDialog()
     id = "response_view",
     layout_width = "fill",
     layout_height = "wrap_content",
-    text = "",
+    text = formatTranscript(),
     textColor = "#F8FAFC",
     backgroundColor = "#1E293B",
     padding = "12dp",
     singleLine = false,
-    visibility = View.GONE,
+    visibility = (#chatHistory > 0) and View.VISIBLE or View.GONE,
   }
-  tbl2[5] = v8
-  tbl2[6] = v9
-  tbl2[7] = v10
+  tbl2[5] = actionRow1
+  tbl2[6] = actionRow2
+  tbl2[7] = v9
+  tbl2[8] = v10
   tbl[1] = ScrollView
   tbl[2] = tbl2
+
   function sendSuggestedMessage(arg)
-    if arg ~= "" then
+    local userMsg = (type(trim) == "function" and trim(arg)) or tostring(arg or "")
+    if userMsg ~= "" then
       local configuredModel = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
       speak(t("Generating Response, Please Wait"))
       pcall(function()
         if active_model_view then
-          local pName = settings.useCustomAPI and "Custom API" or "Quick Dictate Pro"
-          active_model_view.setText(pName .. " | " .. tostring(configuredModel))
+          active_model_view.setText(formatModelHeader(configuredModel))
         end
         if user_message_view then
-          user_message_view.setText("You: " .. arg)
+          user_message_view.setText("You: " .. userMsg)
           user_message_view.setVisibility(View.VISIBLE)
         end
       end)
+
       local styleHint = ""
       if settings.applyStyleInChat and type(getTextStyleInstruction) == "function" then
         local ins = getTextStyleInstruction(settings.selectedMode)
@@ -186,7 +250,24 @@ function showChatDialog()
           styleHint = ins
         end
       end
-      local promptWithRule = styleHint .. "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n" .. arg
+
+      local historyBlock = ""
+      if #chatHistory > 0 then
+        local startIdx = math.max(1, #chatHistory - 7)
+        local histLines = {}
+        for i = startIdx, #chatHistory do
+          local item = chatHistory[i]
+          local prefix = (item.role == "user") and "User" or "Assistant"
+          table.insert(histLines, prefix .. ": " .. tostring(item.text or ""))
+        end
+        historyBlock = "Conversation history:\n" .. table.concat(histLines, "\n") .. "\n\n"
+      end
+
+      local promptWithRule = styleHint
+        .. "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n"
+        .. historyBlock
+        .. "User: " .. userMsg .. "\nAssistant:"
+
       requestUnifiedAI(promptWithRule, function(replyText, replyingModel)
         local activeReplyModel = (replyingModel and trim(tostring(replyingModel)) ~= "") and trim(tostring(replyingModel)) or configuredModel
         local cleanReply = decodeResponse(replyText) or ""
@@ -195,21 +276,30 @@ function showChatDialog()
         end
         if cleanReply == "" then
           cleanReply = t("Unexpected error occurred. Please try again or try with another model.")
+        else
+          table.insert(chatHistory, { role = "user", text = userMsg })
+          table.insert(chatHistory, { role = "assistant", text = cleanReply, model = activeReplyModel })
+          while #chatHistory > 16 do
+            table.remove(chatHistory, 1)
+          end
+          lastChatReply = cleanReply
         end
         pcall(function()
           if active_model_view then
-            local pName = settings.useCustomAPI and "Custom API" or "Quick Dictate Pro"
-            active_model_view.setText(pName .. " | " .. tostring(activeReplyModel))
+            active_model_view.setText(formatModelHeader(activeReplyModel))
+          end
+          if user_message_view then
+            user_message_view.setVisibility(View.GONE)
           end
           if response_view then
-            response_view.setText(tostring(activeReplyModel) .. ": " .. cleanReply)
-            response_view.setTextSize(18)
-            response_view.setPadding(10, 10, 10, 10)
+            local disp = (#chatHistory > 0 and formatTranscript()) or (tostring(activeReplyModel) .. ": " .. cleanReply)
+            response_view.setText(disp)
+            response_view.setTextSize(17)
+            response_view.setPadding(12, 12, 12, 12)
             response_view.setVisibility(View.VISIBLE)
           end
-          if action_buttons_layout then
-            action_buttons_layout.setVisibility(View.VISIBLE)
-          end
+          if action_buttons_layout then action_buttons_layout.setVisibility(View.VISIBLE) end
+          if action_buttons_layout_2 then action_buttons_layout_2.setVisibility(View.VISIBLE) end
         end)
         service.speak(cleanReply)
       end, function(errCode, errReason)
