@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.8",
-  "updated_at": "2026-12-20T14:18:09Z",
-  "message": "Quick AI Dictation v1.8 is now available!\n\nWhat's New:\n1. Spoken punctuation commands (comma, period, full stop, question mark, exclamation point/mark, colon, semicolon) + new line & paragraph commands.\n2. 1-tap Save to Word Dictionary directly from Dictation History entries.\n3. Edit App Info button inside App Style Rules to rename apps or update package IDs in place.\n4. Speak Reply button inside Chat with AI to hear the latest response aloud.\n5. Native Anthropic Claude (/v1/messages) Custom API support, Opening Configuration & Privacy Backup restore fixes, full history wipe on Factory Reset, and 409 keys synced across all 17 languages.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "1.9",
+  "updated_at": "2026-12-20T14:32:43Z",
+  "message": "Quick AI Dictation v1.9 is now available!\n\nWhat's New:\n1. Voice Dictation Draft Protection: automatically saves & inserts raw spoken text if online AI fails.\n2. Configured TTS Speed/Pitch + Stop Toggle on Chat Speak Reply.\n3. Instant Offline Check in Chat & Updater + Preserved Failed Chat Prompts (no retyping!).\n4. More Spoken Voice Commands: quotes, parentheses, bullet points, @, #, slash, hyphen, dash.\n5. 1-Tap Export (.txt) in Dictation History & Chat with AI (417 keys across 17 languages).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }

@@ -375,11 +375,15 @@ function updateTTS()
   end
 end
 
+local ttsReady = false
+
 local function initTTS()
   if not ttsEngine then
+    ttsReady = false
     ttsEngine = TextToSpeech(context, luajava.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {
       onInit = function(status)
         if status == TextToSpeech.SUCCESS then
+          ttsReady = true
           updateTTS()
         end
       end,
@@ -403,6 +407,39 @@ local function unregisterProximitySensor()
   if sensorManager and proxListener then
     sensorManager.unregisterListener(proxListener)
   end
+end
+
+function toggleConfiguredTTSSpeak(msg)
+  local txt = trim(tostring(msg or ""))
+  if txt == "" then
+    return "empty"
+  end
+  local wasSpeaking = false
+  pcall(function()
+    if ttsEngine and ttsEngine.isSpeaking and ttsEngine.isSpeaking() then
+      ttsEngine.stop()
+      unregisterProximitySensor()
+      wasSpeaking = true
+    end
+  end)
+  if wasSpeaking then
+    return "stopped"
+  end
+  initTTS()
+  local spokeOk = false
+  if ttsEngine and ttsReady then
+    spokeOk = pcall(function()
+      updateTTS()
+      if sensorManager and proxSensor and proxListener then
+        sensorManager.registerListener(proxListener, proxSensor, SensorManager.SENSOR_DELAY_NORMAL)
+      end
+      ttsEngine.speak(txt, TextToSpeech.QUEUE_FLUSH, nil)
+    end)
+  end
+  if not spokeOk then
+    service.speak(txt)
+  end
+  return "speaking"
 end
 
 function getActiveAIModelName()
@@ -1112,18 +1149,28 @@ function applySpokenCommands(text)
   end
   local out = tostring(text)
   local rules = {
-    { pat = "exclamation point", repl = "!", isNewline = false },
-    { pat = "exclamation mark", repl = "!", isNewline = false },
-    { pat = "new paragraph", repl = "\n\n", isNewline = true },
-    { pat = "next paragraph", repl = "\n\n", isNewline = true },
-    { pat = "question mark", repl = "?", isNewline = false },
-    { pat = "full stop", repl = ".", isNewline = false },
-    { pat = "semicolon", repl = ";", isNewline = false },
-    { pat = "next line", repl = "\n", isNewline = true },
-    { pat = "new line", repl = "\n", isNewline = true },
-    { pat = "period", repl = ".", isNewline = false },
-    { pat = "comma", repl = ",", isNewline = false },
-    { pat = "colon", repl = ":", isNewline = false },
+    { pat = "open parenthesis", repl = "(", isNewline = false, attachLeft = false, attachRight = true },
+    { pat = "close parenthesis", repl = ")", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "exclamation point", repl = "!", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "exclamation mark", repl = "!", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "new paragraph", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "next paragraph", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "question mark", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "bullet point", repl = "\n- ", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "open quote", repl = "\"", isNewline = false, attachLeft = false, attachRight = true },
+    { pat = "close quote", repl = "\"", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "full stop", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "semicolon", repl = ";", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "next line", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "new line", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "at sign", repl = "@", isNewline = false, attachLeft = true, attachRight = true },
+    { pat = "hashtag", repl = "#", isNewline = false, attachLeft = false, attachRight = true },
+    { pat = "period", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "hyphen", repl = "-", isNewline = false, attachLeft = true, attachRight = true },
+    { pat = "comma", repl = ",", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "colon", repl = ":", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "slash", repl = "/", isNewline = false, attachLeft = true, attachRight = true },
+    { pat = "dash", repl = " - ", isNewline = false, attachLeft = true, attachRight = true },
   }
   for _, rule in ipairs(rules) do
     local pat = rule.pat
@@ -1136,10 +1183,12 @@ function applySpokenCommands(text)
       local beforeOk = (s == 1) or (out:sub(s - 1, s - 1):match("[%s%p]") ~= nil)
       local afterOk = (e == #out) or (out:sub(e + 1, e + 1):match("[%s%p]") ~= nil)
       if beforeOk and afterOk then
-        local left = out:sub(1, s - 1):gsub("[ \t]+$", "")
-        local right = out:sub(e + 1):gsub("^[ \t]+", "")
+        local rawLeft = out:sub(1, s - 1)
+        local left = (rule.attachLeft ~= false) and rawLeft:gsub("[ \t]+$", "") or rawLeft
+        local rawRight = out:sub(e + 1)
+        local right = rawRight:gsub("^[ \t]+", "")
         local mid = repl
-        if not rule.isNewline and right ~= "" and right:sub(1, 1):match("[%s%p]") == nil then
+        if not rule.isNewline and not rule.attachRight and right ~= "" and right:sub(1, 1):match("[%s%p]") == nil then
           mid = repl .. " "
         end
         out = left .. mid .. right
@@ -1151,6 +1200,21 @@ function applySpokenCommands(text)
     end
   end
   return out
+end
+
+function isDeviceOffline()
+  local okNet, offline = pcall(function()
+    local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+    if not connMgr then
+      return false
+    end
+    local netInfo = connMgr.getActiveNetworkInfo()
+    if netInfo == nil then
+      return true
+    end
+    return netInfo.isConnected() == false
+  end)
+  return okNet and offline == true
 end
 
 function processTextWithAI(inputText, contextText, targetLang, opts)
@@ -1188,21 +1252,6 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
     speakText(processed)
     return
   end
-
-local function isDeviceOffline()
-  local okNet, offline = pcall(function()
-    local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
-    if not connMgr then
-      return false
-    end
-    local netInfo = connMgr.getActiveNetworkInfo()
-    if netInfo == nil then
-      return true
-    end
-    return netInfo.isConnected() == false
-  end)
-  return okNet and offline == true
-end
 
 if settings.useAIMode and isDeviceOffline() then
     if opts.clearFirst then
@@ -1266,10 +1315,24 @@ if settings.useAIMode and isDeviceOffline() then
     end, function(errCode, errReason)
       releaseWakeLockSafe()
       local detail = trim(tostring(errReason or ""))
-      if detail ~= "" then
-        service.speak(t("Error! Please try again.") .. " (" .. detail .. ")")
+      if not opts.clearFirst then
+        if type(recordDictationHistory) == "function" then
+          pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
+        end
+        local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+        deliverOutputText(ed, processed, false)
+        local fallbackMsg = t("AI unavailable, saved raw text")
+        if detail ~= "" then
+          service.speak(fallbackMsg .. " (" .. detail .. ")")
+        else
+          service.speak(fallbackMsg)
+        end
       else
-        service.speak(t("Error! Please try again."))
+        if detail ~= "" then
+          service.speak(t("Error! Please try again.") .. " (" .. detail .. ")")
+        else
+          service.speak(t("Error! Please try again."))
+        end
       end
     end)
   else

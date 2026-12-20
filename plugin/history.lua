@@ -183,6 +183,38 @@ function showHistoryDialog()
       layout_width = "fill",
       layout_height = "wrap_content",
       layout_marginTop = "8dp",
+      btn(t("Export"), "#0D9488", function()
+        vibrate()
+        if #items == 0 then
+          service.speak(t("No dictation history yet"))
+          return
+        end
+        local targetDir = (tostring(dataDir or "") ~= "" and tostring(dataDir)) or tostring(pluginDir or "")
+        if type(ensureDirExists) == "function" and targetDir ~= "" then
+          ensureDirExists(targetDir)
+        end
+        local outPath = targetDir .. "dictation_history_export.txt"
+        local lines = {
+          "Quick AI Dictation - History Export (" .. os.date("%Y-%m-%d %H:%M") .. ")",
+          "============================================================",
+          "",
+        }
+        for i, entry in ipairs(items) do
+          table.insert(lines, string.format("[%d] %s | %s", i, tostring(entry.timestamp or ""), tostring(entry.styleId or "normal")))
+          table.insert(lines, "Raw: " .. tostring(entry.rawText or ""))
+          table.insert(lines, "Output: " .. tostring(entry.outputText or ""))
+          table.insert(lines, "")
+        end
+        local f = io.open(outPath, "w")
+        if f then
+          f:write(table.concat(lines, "\n"))
+          f:close()
+          pcall(function() service.copy(outPath) end)
+          service.speak(t("History exported to Downloads folder"))
+        else
+          service.speak(t("Failed to export file"))
+        end
+      end, 1),
       btn(t("Clear History"), "#DC2626", function()
         vibrate()
         if #items == 0 then

@@ -167,10 +167,17 @@ function showChatDialog()
   end, 1)
   actionRow1[4] = btn(t("Speak Reply"), "#0D9488", function()
     local latest = trim(tostring(lastChatReply or ""))
-    if latest ~= "" then
-      service.speak(latest)
-    else
+    if latest == "" then
       speak(t("No reply to speak"))
+      return
+    end
+    if type(toggleConfiguredTTSSpeak) == "function" then
+      local state = toggleConfiguredTTSSpeak(latest)
+      if state == "stopped" then
+        speak(t("Speech stopped"))
+      end
+    else
+      service.speak(latest)
     end
   end, 1)
 
@@ -213,7 +220,36 @@ function showChatDialog()
       end)
     end
   end, 1)
-  actionRow2[4] = btn(t("Clear Chat"), "#64748B", function()
+  actionRow2[4] = btn(t("Export Chat"), "#0D9488", function()
+    if #chatHistory == 0 then
+      speak(t("No chat history to export"))
+      return
+    end
+    local targetDir = (tostring(dataDir or "") ~= "" and tostring(dataDir)) or tostring(pluginDir or "")
+    if type(ensureDirExists) == "function" and targetDir ~= "" then
+      ensureDirExists(targetDir)
+    end
+    local outPath = targetDir .. "chat_history_export.txt"
+    local lines = {
+      "Quick AI Dictation - Chat Transcript (" .. os.date("%Y-%m-%d %H:%M") .. ")",
+      "============================================================",
+      "",
+    }
+    for idx, turn in ipairs(chatHistory) do
+      local who = (turn.role == "user") and t("You") or tostring(turn.model or "AI")
+      table.insert(lines, string.format("[%d] %s:\n%s\n", idx, who, tostring(turn.text or "")))
+    end
+    local f = io.open(outPath, "w")
+    if f then
+      f:write(table.concat(lines, "\n"))
+      f:close()
+      pcall(function() service.copy(outPath) end)
+      speak(t("Chat exported to Downloads folder"))
+    else
+      speak(t("Failed to export file"))
+    end
+  end, 1)
+  actionRow2[5] = btn(t("Clear Chat"), "#64748B", function()
     isChatGenerating = false
     chatHistory = {}
     lastChatReply = ""
@@ -349,6 +385,15 @@ function showChatDialog()
     end
     local userMsg = (type(trim) == "function" and trim(arg)) or tostring(arg or "")
     if userMsg ~= "" then
+      if type(isDeviceOffline) == "function" and isDeviceOffline() then
+        pcall(function()
+          if message_input and ((type(trim) == "function" and trim(tostring(message_input.getText() or "")) == "") or tostring(message_input.getText() or "") == "") then
+            message_input.setText(userMsg)
+          end
+        end)
+        speak(t("Speech error: Network error"))
+        return
+      end
       isChatGenerating = true
       lastChatUserPrompt = userMsg
       local configuredModel = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
@@ -432,6 +477,9 @@ function showChatDialog()
           msg = msg .. " (" .. detail .. ")"
         end
         pcall(function()
+          if message_input and ((type(trim) == "function" and trim(tostring(message_input.getText() or "")) == "") or tostring(message_input.getText() or "") == "") then
+            message_input.setText(userMsg)
+          end
           if response_view then
             response_view.setText(tostring(configuredModel) .. " Error: " .. (detail ~= "" and detail or tostring(errCode)))
             response_view.setVisibility(View.VISIBLE)

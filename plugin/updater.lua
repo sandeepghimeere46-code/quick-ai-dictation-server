@@ -1,5 +1,5 @@
-PLUGIN_VERSION_CODE = 9
-PLUGIN_VERSION_NAME = "1.8"
+PLUGIN_VERSION_CODE = 10
+PLUGIN_VERSION_NAME = "1.9"
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 updateDlg = nil
 
@@ -37,6 +37,10 @@ function getLocalVersionCode()
 end
 
 function fetchUpdateManifest(onDone)
+  if type(isDeviceOffline) == "function" and isDeviceOffline() then
+    if onDone then onDone(false, nil, t("Speech error: Network error")) end
+    return
+  end
   local url = UPDATE_MANIFEST_URL .. "?t=" .. tostring(os.time())
   local settled = false
   local guardTimer = nil
