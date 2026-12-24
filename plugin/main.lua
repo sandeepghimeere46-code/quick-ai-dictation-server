@@ -175,6 +175,14 @@ local function getAIModelOptions()
   return DEFAULT_AI_MODELS
 end
 
+local function normalizeInsertMode(val, defaultVal)
+  local v = trim(val or "")
+  if v == "clear_and_insert" or v == "insert_without_clearing" then
+    return v
+  end
+  return defaultVal
+end
+
 settings = {
   selectedLanguage = prefs.getString("selected_language", "English (United States)"),
   selectedTargetLanguage = prefs.getString("selected_target_language", "English (United States)"),
@@ -200,6 +208,9 @@ settings = {
   speechTimeoutMs = tonumber(prefs.getString("speech_timeout_ms", "0")) or 0,
   useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false),
   useCustomMode = prefs.getBoolean("use_custom_mode", false),
+  voiceInsertMode = normalizeInsertMode(prefs.getString("voice_insert_mode", "insert_without_clearing"), "insert_without_clearing"),
+  enhanceInsertMode = normalizeInsertMode(prefs.getString("enhance_insert_mode", "clear_and_insert"), "clear_and_insert"),
+  showPreview = prefs.getBoolean("show_preview", false),
   provideContextForAI = prefs.getBoolean("provide_context_for_ai", false),
   announceTTS = prefs.getBoolean("announce_tts", true),
   ttsSpeechRate = tonumber(prefs.getString("tts_speech_rate", "1.0")) or 1.0,
@@ -252,6 +263,8 @@ local deleteWordConfirmDlg = nil
 local wordActionDlg = nil
 local emojiDlg = nil
 local actionMenuDlg = nil
+local insertModeDlg = nil
+local previewDlg = nil
 
 local function releaseWakeLockSafe()
   pcall(function()
@@ -1036,17 +1049,61 @@ function showEmojiSelectionDialog(inputText, extra, onDone)
   end
 end
 
+function countPreviewWordsAndChars(str)
+  local textStr = tostring(str or "")
+  local trimmed = trim(textStr)
+  local words = 0
+  if trimmed ~= "" then
+    for _ in trimmed:gmatch("%S+") do
+      words = words + 1
+    end
+  end
+  local chars = 0
+  if utf8 and utf8.len then
+    local okU, uLen = pcall(utf8.len, textStr)
+    if okU and type(uLen) == "number" then
+      chars = uLen
+    end
+  end
+  if chars == 0 and textStr ~= "" then
+    local _, cpCount = textStr:gsub("[^\128-\191]", "")
+    chars = cpCount
+  end
+  return words, chars
+end
+
+local function formatPreviewStatsLine(str)
+  local w, c = countPreviewWordsAndChars(str)
+  return t("Words") .. ": " .. tostring(w) .. "   " .. t("Characters") .. ": " .. tostring(c)
+end
+
+local function resolveClearBeforeInsert(isTextBoxEnhance, explicitClearFirst)
+  if explicitClearFirst ~= nil then
+    return explicitClearFirst == true
+  end
+  if isTextBoxEnhance then
+    return settings.enhanceInsertMode ~= "insert_without_clearing"
+  end
+  return settings.voiceInsertMode == "clear_and_insert"
+end
+
 function deliverOutputText(targetNode, outputText, clearFirst)
-  local nodeToUse = targetNode or getEditTextSafe()
   local inserted = false
-  if nodeToUse then
+  local function tryInsert(nodeCandidate)
+    if not nodeCandidate then
+      return false
+    end
     local okIns = pcall(function()
       if clearFirst then
-        service.clear(nodeToUse)
+        service.clear(nodeCandidate)
       end
-      service.insert(nodeToUse, outputText)
+      service.insert(nodeCandidate, outputText)
     end)
-    inserted = (okIns == true)
+    return okIns == true
+  end
+  inserted = tryInsert(targetNode)
+  if not inserted then
+    inserted = tryInsert(getEditTextSafe())
   end
   if not inserted then
     if settings.autoCopyWhenTextBoxUnavailable or settings.copyToClipboard then
@@ -1063,6 +1120,168 @@ function deliverOutputText(targetNode, outputText, clearFirst)
     pcall(function() service.copy(outputText) end)
   end
   return true
+end
+
+function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, meta)
+  meta = meta or {}
+  if previewDlg then
+    pcall(function() previewDlg.dismiss() end)
+    previewDlg = nil
+  end
+  local previewText = tostring(initialText or "")
+  local rawForHist = meta.rawText or previewText
+  local styleUsed = meta.styleId or settings.selectedMode or "normal"
+  local didTranslate = (meta.translated == true)
+
+  local layout = {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    {
+      LinearLayout,
+      orientation = LinearLayout.VERTICAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      padding = "16dp",
+      {
+        TextView,
+        text = t("Preview the transcribed text. You can edit it before inserting it into the text field."),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#CBD5E1",
+        textSize = 13,
+        paddingBottom = "10dp",
+      },
+      {
+        EditText,
+        id = "preview_edit_input",
+        text = previewText,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        minLines = 4,
+        maxLines = 10,
+        singleLine = false,
+        gravity = "top|left",
+        backgroundColor = "#1E293B",
+        textColor = "#FFFFFF",
+        hintTextColor = "#94A3B8",
+        padding = "12dp",
+        textSize = 15,
+      },
+      {
+        TextView,
+        id = "preview_stats_text",
+        text = formatPreviewStatsLine(previewText),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#94A3B8",
+        textSize = 13,
+        paddingTop = "8dp",
+        paddingBottom = "12dp",
+      },
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        btn(t("INSERT TEXT"), "#16A34A", function()
+          vibrate()
+          local edited = (preview_edit_input and tostring(preview_edit_input.getText() or "")) or previewText
+          if trim(edited) == "" then
+            service.speak(t("Error! No text to enhance."))
+            return
+          end
+          if previewDlg then
+            pcall(function() previewDlg.dismiss() end)
+            previewDlg = nil
+          end
+          local doInsert = function()
+            if type(recordDictationHistory) == "function" then
+              pcall(recordDictationHistory, rawForHist, edited, styleUsed, didTranslate)
+            end
+            if deliverOutputText(targetNode, edited, clearFirst) then
+              speakText(edited)
+            end
+            releaseWakeLockSafe()
+            if type(meta.onAfterInsert) == "function" then
+              meta.onAfterInsert()
+            end
+          end
+          if type(task) == "function" then
+            task(120, doInsert)
+          else
+            doInsert()
+          end
+        end, 1),
+        btn(t("REDICTATE"), "#0284C7", function()
+          vibrate()
+          if previewDlg then
+            pcall(function() previewDlg.dismiss() end)
+            previewDlg = nil
+          end
+          releaseWakeLockSafe()
+          local doRedictate = function()
+            if type(meta.redictateFn) == "function" then
+              meta.redictateFn()
+            else
+              startSpeechRecognition()
+            end
+          end
+          if type(task) == "function" then
+            task(140, doRedictate)
+          else
+            doRedictate()
+          end
+        end, 1),
+        btn(t("CANCEL"), "#DC2626", function()
+          vibrate()
+          if previewDlg then
+            pcall(function() previewDlg.dismiss() end)
+            previewDlg = nil
+          end
+          releaseWakeLockSafe()
+          service.speak(t("Cancelled"))
+        end, 1),
+      },
+    },
+  }
+
+  previewDlg = dlgCreate(t("Transcription Preview"), layout)
+  pcall(function()
+    if preview_edit_input and preview_edit_input.addTextChangedListener then
+      preview_edit_input.addTextChangedListener({
+        onTextChanged = function(seqText)
+          if preview_stats_text and preview_stats_text.setText then
+            preview_stats_text.setText(formatPreviewStatsLine(tostring(seqText or "")))
+          end
+        end,
+      })
+    end
+  end)
+end
+
+local function finishAndDeliverText(targetNode, finalText, rawOriginal, styleId, didTranslate, clearFirst, opts, speakAfterInsert)
+  opts = opts or {}
+  if settings.showPreview and not opts.suppressPreview then
+    showTranscriptionPreviewDialog(finalText, targetNode, clearFirst, {
+      rawText = rawOriginal,
+      styleId = styleId,
+      translated = didTranslate,
+      redictateFn = opts.redictateFn,
+      onAfterInsert = opts.onAfterPreviewInsert,
+    })
+    return
+  end
+  if type(recordDictationHistory) == "function" then
+    pcall(recordDictationHistory, rawOriginal, finalText, styleId, didTranslate)
+  end
+  if deliverOutputText(targetNode, finalText, clearFirst) then
+    if speakAfterInsert ~= false then
+      speakText(finalText)
+    end
+  end
+  releaseWakeLockSafe()
 end
 
 function enhanceResult(arg, noProcess, meta)
@@ -1089,25 +1308,14 @@ function enhanceResult(arg, noProcess, meta)
           stripped = stripped:gsub(em, "")
         end
         showEmojiSelectionDialog(arg, stripped:gsub("%s+", " "):gsub("^%s*(.-)%s*$", "%1"), function(finalText)
-          if type(recordDictationHistory) == "function" then
-            pcall(recordDictationHistory, rawForHist, finalText, styleUsed, didTranslate)
-          end
-          if deliverOutputText(ed, finalText, meta.clearFirst) then
-            speakText(finalText)
-          end
-          releaseWakeLockSafe()
+          finishAndDeliverText(ed, finalText, rawForHist, styleUsed, didTranslate, meta.clearFirst, meta, true)
         end)
         return
       end
     end
 
-    if type(recordDictationHistory) == "function" then
-      pcall(recordDictationHistory, rawForHist, arg, styleUsed, didTranslate)
-    end
-    if not deliverOutputText(ed, arg, meta.clearFirst) then
-      releaseWakeLockSafe()
-      return
-    end
+    finishAndDeliverText(ed, arg, rawForHist, styleUsed, didTranslate, meta.clearFirst, meta, true)
+    return
   end
   speakText(arg)
   releaseWakeLockSafe()
@@ -1256,33 +1464,23 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
   local effectiveTranslate = (type(resolveEffectiveTranslateEnabled) == "function" and resolveEffectiveTranslateEnabled(detectedPkg, settings.translateText))
     or (settings.translateText == true)
   local activeTargetLang = targetLang or (effectiveTranslate and settings.selectedTargetLanguage) or nil
+  local resolvedClearFirst = resolveClearBeforeInsert(opts.isTextBoxEnhance == true, opts.clearFirst)
   local activeStyleId = (opts.styleOverride and normalizeTextStyle(opts.styleOverride))
     or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
     or normalizeTextStyle(settings.selectedMode)
   if wordCount == 1 and activeStyleId == "normal" and not effectiveTranslate then
     local ed = opts.targetNode or getEditTextSafe()
-    if type(recordDictationHistory) == "function" then
-      pcall(recordDictationHistory, rawOriginal, processed, activeStyleId, false)
-    end
-    if not deliverOutputText(ed, processed, opts.clearFirst) then
-      return
-    end
-    speakText(processed)
+    finishAndDeliverText(ed, processed, rawOriginal, activeStyleId, false, resolvedClearFirst, opts, true)
     return
   end
 
 if settings.useAIMode and isDeviceOffline() then
-    if opts.clearFirst then
+    if opts.isTextBoxEnhance or opts.clearFirst then
       service.speak(t("Speech error: Network error"))
       return
     end
     local ed = opts.targetNode or getEditTextSafe()
-    if type(recordDictationHistory) == "function" then
-      pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
-    end
-    if deliverOutputText(ed, processed, false) then
-      speakText(processed)
-    end
+    finishAndDeliverText(ed, processed, rawOriginal, "normal", false, resolvedClearFirst, opts, true)
     return
   end
 
@@ -1326,19 +1524,19 @@ if settings.useAIMode and isDeviceOffline() then
       enhanceResult(replyText, false, {
         rawText = rawOriginal,
         targetNode = opts.targetNode,
-        clearFirst = opts.clearFirst,
+        clearFirst = resolvedClearFirst,
         styleId = activeStyleId,
         translated = isTranslated,
+        redictateFn = opts.redictateFn,
+        onAfterPreviewInsert = opts.onAfterPreviewInsert,
+        suppressPreview = opts.suppressPreview,
       })
     end, function(errCode, errReason)
       releaseWakeLockSafe()
       local detail = trim(tostring(errReason or ""))
-      if not opts.clearFirst then
-        if type(recordDictationHistory) == "function" then
-          pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
-        end
+      if not opts.isTextBoxEnhance and not opts.clearFirst then
         local ed = opts.targetNode or getEditTextSafe()
-        deliverOutputText(ed, processed, false)
+        finishAndDeliverText(ed, processed, rawOriginal, "normal", false, resolvedClearFirst, opts, false)
         local fallbackMsg = t("AI unavailable, saved raw text")
         if detail ~= "" then
           service.speak(fallbackMsg .. " (" .. detail .. ")")
@@ -1355,12 +1553,7 @@ if settings.useAIMode and isDeviceOffline() then
     end)
   else
     local ed = opts.targetNode or getEditTextSafe()
-    if type(recordDictationHistory) == "function" then
-      pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
-    end
-    if deliverOutputText(ed, processed, opts.clearFirst) then
-      speakText(processed)
-    end
+    finishAndDeliverText(ed, processed, rawOriginal, "normal", false, resolvedClearFirst, opts, true)
   end
 end
 
@@ -1480,9 +1673,26 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
               tgtLang = settings.selectedLanguage
             end
           end
-          handleCommand(recognized, tgtLang)
-          if allowContinuous and settings.useContinuousVoiceDictation and currentEpoch == speechLoopEpoch then
-            scheduleContinuousLang = (langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
+          local contLang = (allowContinuous and settings.useContinuousVoiceDictation and currentEpoch == speechLoopEpoch)
+            and ((langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage)
+            or nil
+          handleCommand(recognized, tgtLang, {
+            isVoice = true,
+            redictateFn = function()
+              runSpeechRecognition(langName, allowContinuous)
+            end,
+            onAfterPreviewInsert = contLang and function()
+              if currentEpoch == speechLoopEpoch and type(task) == "function" then
+                task(250, function()
+                  if currentEpoch == speechLoopEpoch then
+                    runSpeechRecognition(contLang, true)
+                  end
+                end)
+              end
+            end or nil,
+          })
+          if contLang and not settings.showPreview then
+            scheduleContinuousLang = contLang
           end
         end
       else
@@ -1588,7 +1798,14 @@ local function runEnhanceFromTextBox(isTargetMode, waitSpeechKey)
         targetLang = isTargetMode and settings.selectedLanguage or settings.selectedTargetLanguage
       end
       service.speak(t(waitSpeechKey))
-      handleCommand(boxText, targetLang, { targetNode = node, clearFirst = true, rawOriginal = boxText })
+      handleCommand(boxText, targetLang, {
+        targetNode = node,
+        isTextBoxEnhance = true,
+        rawOriginal = boxText,
+        redictateFn = function()
+          runSpeechRecognition(settings.selectedLanguage, true)
+        end,
+      })
     else
       service.speak(t("Error! No text to enhance."))
     end
@@ -2395,10 +2612,189 @@ function makeSwitchItem(idName, labelKey, checkedVal, enabledVal)
   return item
 end
 
+function showInsertIntoFieldDialog()
+  if insertModeDlg then
+    pcall(function() insertModeDlg.dismiss() end)
+    insertModeDlg = nil
+  end
+  local function refreshInsertRadios()
+    pcall(function()
+      if rb_voice_clear then rb_voice_clear.setChecked(settings.voiceInsertMode == "clear_and_insert") end
+      if rb_voice_append then rb_voice_append.setChecked(settings.voiceInsertMode ~= "clear_and_insert") end
+      if rb_enhance_clear then rb_enhance_clear.setChecked(settings.enhanceInsertMode ~= "insert_without_clearing") end
+      if rb_enhance_append then rb_enhance_append.setChecked(settings.enhanceInsertMode == "insert_without_clearing") end
+    end)
+  end
+
+  local layout = {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "fill",
+    backgroundColor = "#0F172A",
+    {
+      LinearLayout,
+      orientation = LinearLayout.VERTICAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      padding = "14dp",
+      {
+        TextView,
+        text = t("Clear and insert, or insert without clearing for Voice Typing and Text Enhancement separately or both."),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#CBD5E1",
+        textSize = 13,
+        padding = "8dp",
+      },
+      {
+        TextView,
+        text = t("Apply to Both Modes"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#38BDF8",
+        textSize = 14,
+        paddingTop = "8dp",
+        paddingBottom = "4dp",
+      },
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        btn(t("CLEAR AND INSERT"), "#B45309", function()
+          vibrate()
+          settings.voiceInsertMode = "clear_and_insert"
+          settings.enhanceInsertMode = "clear_and_insert"
+          save("voice_insert_mode", "clear_and_insert")
+          save("enhance_insert_mode", "clear_and_insert")
+          refreshInsertRadios()
+          speakAndVibrate(t("Applied Clear and Insert to both modes"))
+        end, 1),
+        btn(t("INSERT WITHOUT CLEARING"), "#0D9488", function()
+          vibrate()
+          settings.voiceInsertMode = "insert_without_clearing"
+          settings.enhanceInsertMode = "insert_without_clearing"
+          save("voice_insert_mode", "insert_without_clearing")
+          save("enhance_insert_mode", "insert_without_clearing")
+          refreshInsertRadios()
+          speakAndVibrate(t("Applied Insert without Clearing to both modes"))
+        end, 1),
+      },
+      {
+        TextView,
+        text = t("Voice Typing"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#FBBF24",
+        textSize = 14,
+        paddingTop = "14dp",
+        paddingBottom = "4dp",
+      },
+      {
+        RadioGroup,
+        id = "rg_voice_insert_mode",
+        orientation = RadioGroup.VERTICAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        {
+          RadioButton,
+          id = "rb_voice_clear",
+          text = t("CLEAR AND INSERT"),
+          textColor = "#FFFFFF",
+          padding = "8dp",
+          checked = (settings.voiceInsertMode == "clear_and_insert"),
+          onClick = function()
+            vibrate()
+            settings.voiceInsertMode = "clear_and_insert"
+            save("voice_insert_mode", "clear_and_insert")
+            speakAndVibrate(t("Voice Typing set to Clear and Insert"))
+          end,
+        },
+        {
+          RadioButton,
+          id = "rb_voice_append",
+          text = t("INSERT WITHOUT CLEARING"),
+          textColor = "#FFFFFF",
+          padding = "8dp",
+          checked = (settings.voiceInsertMode ~= "clear_and_insert"),
+          onClick = function()
+            vibrate()
+            settings.voiceInsertMode = "insert_without_clearing"
+            save("voice_insert_mode", "insert_without_clearing")
+            speakAndVibrate(t("Voice Typing set to Insert without Clearing"))
+          end,
+        },
+      },
+      {
+        TextView,
+        text = t("Text Enhancement"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#FBBF24",
+        textSize = 14,
+        paddingTop = "14dp",
+        paddingBottom = "4dp",
+      },
+      {
+        RadioGroup,
+        id = "rg_enhance_insert_mode",
+        orientation = RadioGroup.VERTICAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        {
+          RadioButton,
+          id = "rb_enhance_clear",
+          text = t("CLEAR AND INSERT"),
+          textColor = "#FFFFFF",
+          padding = "8dp",
+          checked = (settings.enhanceInsertMode ~= "insert_without_clearing"),
+          onClick = function()
+            vibrate()
+            settings.enhanceInsertMode = "clear_and_insert"
+            save("enhance_insert_mode", "clear_and_insert")
+            speakAndVibrate(t("Text Enhancement set to Clear and Insert"))
+          end,
+        },
+        {
+          RadioButton,
+          id = "rb_enhance_append",
+          text = t("INSERT WITHOUT CLEARING"),
+          textColor = "#FFFFFF",
+          padding = "8dp",
+          checked = (settings.enhanceInsertMode == "insert_without_clearing"),
+          onClick = function()
+            vibrate()
+            settings.enhanceInsertMode = "insert_without_clearing"
+            save("enhance_insert_mode", "insert_without_clearing")
+            speakAndVibrate(t("Text Enhancement set to Insert without Clearing"))
+          end,
+        },
+      },
+      btn(t("Back"), "#475569", function()
+        vibrate()
+        if insertModeDlg then
+          pcall(function() insertModeDlg.dismiss() end)
+          insertModeDlg = nil
+        end
+      end),
+    },
+  }
+
+  insertModeDlg = dlgCreate(t("Insert into Field"), layout)
+  refreshInsertRadios()
+end
+
 function showGeneralSettingsDialog()
   local newLineChoices = { t("nothing"), t("space"), t("new line") }
   local silenceLabels = { t("Standard (Default)"), t("Relaxed (3s)"), t("Long (5s)") }
   local silenceValues = { 0, 3000, 5000 }
+
+  local customizeActionBtn = btn(t("Customize Action Menu"), "#0284C7", function()
+    vibrate()
+    showCustomizeActionMenuDialog()
+  end)
+  customizeActionBtn.id = "customize_action_menu_btn"
+  customizeActionBtn.visibility = settings.useCustomMode and View.VISIBLE or View.GONE
 
   local layout = {
     ScrollView,
@@ -2413,7 +2809,24 @@ function showGeneralSettingsDialog()
       padding = "14dp",
       makeSwitchItem("use_continuous_voice_dictation_switch", "Continuous voice dictation", settings.useContinuousVoiceDictation),
       makeSwitchItem("use_custom_mode_switch", "Show actions menu instead of starting dictation", settings.useCustomMode),
+      customizeActionBtn,
+      makeSwitchItem("show_preview_switch", "Show Preview", settings.showPreview),
+      {
+        TextView,
+        text = t("Show a preview window with the recognized text before inserting it."),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#94A3B8",
+        textSize = 12,
+        paddingLeft = "12dp",
+        paddingRight = "12dp",
+        paddingBottom = "8dp",
+      },
       makeSwitchItem("spoken_commands_switch", "Convert spoken formatting commands (new line, new paragraph)", settings.spokenCommands == true),
+      btn(t("Insert into Field"), "#0F766E", function()
+        vibrate()
+        showInsertIntoFieldDialog()
+      end),
       {
         TextView,
         text = t("What do you want to add in the last of the text"),
@@ -2450,10 +2863,6 @@ function showGeneralSettingsDialog()
       },
       makeSwitchItem("copy_to_clipboard_switch", "Copy result text to clipboard", settings.copyToClipboard),
       makeSwitchItem("auto_copy_textbox_unavailable_switch", "Copy result text when text box is unavailable", settings.autoCopyWhenTextBoxUnavailable),
-      btn(t("Customize Action Menu"), "#0284C7", function()
-        vibrate()
-        showCustomizeActionMenuDialog()
-      end),
       btn(t("Configuration of Opening Settings"), "#3F51B5", function()
         vibrate()
         showConfigurationDialog()
@@ -2466,7 +2875,14 @@ function showGeneralSettingsDialog()
   }
   subSettingsDlg = dlgCreate(t("General Settings"), layout)
   bindSettingSwitch(use_continuous_voice_dictation_switch, "useContinuousVoiceDictation", "use_continuous_voice_dictation", "Continuous voice dictation has been enabled", "Continuous voice dictation has been disabled")
-  bindSettingSwitch(use_custom_mode_switch, "useCustomMode", "use_custom_mode", "Custom mode has been enabled", "Custom mode has been disabled")
+  bindSettingSwitch(use_custom_mode_switch, "useCustomMode", "use_custom_mode", "Custom mode has been enabled", "Custom mode has been disabled", function(arg)
+    pcall(function()
+      if customize_action_menu_btn then
+        customize_action_menu_btn.setVisibility(arg and View.VISIBLE or View.GONE)
+      end
+    end)
+  end)
+  bindSettingSwitch(show_preview_switch, "showPreview", "show_preview", "Show Preview enabled", "Show Preview disabled")
   bindSettingSwitch(spoken_commands_switch, "spokenCommands", "spoken_commands", "Spoken formatting commands enabled", "Spoken formatting commands disabled")
   bindSettingSwitch(copy_to_clipboard_switch, "copyToClipboard", "copy_to_clipboard", "Results will be copied to clipboard", "Results will not be copied to clipboard", function(arg)
     if arg and settings.autoCopyWhenTextBoxUnavailable then
@@ -3082,6 +3498,8 @@ function showSettings()
     { label = t("Continuous voice dictation") .. " -> " .. t("General Settings"), keys = "continuous voice dictation auto listen hands free", open = function() showGeneralSettingsDialog() end },
     { label = t("Voice Silence Timeout") .. " -> " .. t("General Settings"), keys = "voice silence timeout delay pause wait", open = function() showGeneralSettingsDialog() end },
     { label = t("Show actions menu instead of starting dictation") .. " -> " .. t("General Settings"), keys = "actions menu custom mode start dictation", open = function() showGeneralSettingsDialog() end },
+    { label = t("Show Preview") .. " -> " .. t("General Settings"), keys = "show preview transcription edit words characters insert redictate before inserting", open = function() showGeneralSettingsDialog() end },
+    { label = t("Insert into Field") .. " -> " .. t("General Settings"), keys = "insert into field clear and insert without clearing voice typing text enhancement mode", open = function() showInsertIntoFieldDialog() end },
     { label = t("What do you want to add in the last of the text") .. " -> " .. t("General Settings"), keys = "append end nothing space new line newline", open = function() showGeneralSettingsDialog() end },
     { label = t("Copy result text to clipboard") .. " -> " .. t("General Settings"), keys = "copy clipboard auto unavailable textbox", open = function() showGeneralSettingsDialog() end },
     { label = t("Customize Action Menu") .. " -> " .. t("General Settings"), keys = "customize action menu reorder hide show toggle rename dictation enhance chat settings history presets", open = function() showCustomizeActionMenuDialog() end },
@@ -3637,6 +4055,9 @@ function restoreSettings()
   settings.translateText = pickBool("translateText", "translate_text", false)
   settings.useContinuousVoiceDictation = pickBool("useContinuousVoiceDictation", "use_continuous_voice_dictation", false)
   settings.useCustomMode = pickBool("useCustomMode", "use_custom_mode", false)
+  settings.voiceInsertMode = normalizeInsertMode(decoded.voiceInsertMode or decoded.voice_insert_mode or "insert_without_clearing", "insert_without_clearing")
+  settings.enhanceInsertMode = normalizeInsertMode(decoded.enhanceInsertMode or decoded.enhance_insert_mode or "clear_and_insert", "clear_and_insert")
+  settings.showPreview = (pickBool("showPreview", "show_preview", false) == true)
   settings.provideContextForAI = pickBool("provideContextForAI", "provide_context_for_ai", false)
   settings.announceTTS = pickBool("announceTTS", "announce_tts", true)
   settings.useCustomAPI = pickBool("useCustomAPI", "use_custom_api", false)
@@ -3676,6 +4097,9 @@ function restoreSettings()
   save("tts_pitch", tostring(settings.ttsPitch))
   save("use_continuous_voice_dictation", settings.useContinuousVoiceDictation)
   save("use_custom_mode", settings.useCustomMode)
+  save("voice_insert_mode", settings.voiceInsertMode)
+  save("enhance_insert_mode", settings.enhanceInsertMode)
+  save("show_preview", settings.showPreview)
   save("provide_context_for_ai", settings.provideContextForAI)
   save("announce_tts", settings.announceTTS)
   save("use_custom_api", settings.useCustomAPI)
@@ -3740,6 +4164,9 @@ function reloadAllSettingsFromPreferences()
   settings.includeApiKeysInBackup = prefs.getBoolean("include_api_keys_in_backup", true)
   settings.useContinuousVoiceDictation = prefs.getBoolean("use_continuous_voice_dictation", false)
   settings.useCustomMode = prefs.getBoolean("use_custom_mode", false)
+  settings.voiceInsertMode = normalizeInsertMode(prefs.getString("voice_insert_mode", "insert_without_clearing"), "insert_without_clearing")
+  settings.enhanceInsertMode = normalizeInsertMode(prefs.getString("enhance_insert_mode", "clear_and_insert"), "clear_and_insert")
+  settings.showPreview = prefs.getBoolean("show_preview", false)
   settings.provideContextForAI = prefs.getBoolean("provide_context_for_ai", false)
   settings.announceTTS = prefs.getBoolean("announce_tts", true)
   settings.useCustomAPI = prefs.getBoolean("use_custom_api", false)
@@ -3806,6 +4233,9 @@ function clearAllSettings()
     speechTimeoutMs = 0,
     useContinuousVoiceDictation = false,
     useCustomMode = false,
+    voiceInsertMode = "insert_without_clearing",
+    enhanceInsertMode = "clear_and_insert",
+    showPreview = false,
     provideContextForAI = false,
     announceTTS = true,
     ttsSpeechRate = 1.0,
@@ -4244,6 +4674,7 @@ function dismissOpenDialogs()
     chatDlg, developersdlg, dialog,
     resetConfirmDlg, openingConfigDlg, customApiDlg, contextInputDlg,
     backupDlg, addWordDlg, wordDictDlg, wordActionDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
+    insertModeDlg, previewDlg,
   }
   for _, d in ipairs(dialogs) do
     pcall(function() if d then d.dismiss() end end)
