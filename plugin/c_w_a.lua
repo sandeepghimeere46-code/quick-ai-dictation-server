@@ -82,8 +82,11 @@ lastChatReply = ""
 lastChatUserPrompt = ""
 isChatGenerating = false
 chatLoadedFromDisk = false
+chatRequestSeq = 0
 
 function showChatDialog()
+  isChatGenerating = false
+  chatRequestSeq = chatRequestSeq + 1
   if not chatLoadedFromDisk then
     chatHistory, lastChatReply, lastChatUserPrompt = loadChatHistoryFromDisk()
     chatLoadedFromDisk = true
@@ -250,7 +253,13 @@ function showChatDialog()
     end
   end, 1)
   actionRow2[5] = btn(t("Clear Chat"), "#64748B", function()
+    chatRequestSeq = chatRequestSeq + 1
     isChatGenerating = false
+    pcall(function()
+      if ttsEngine and ttsEngine.isSpeaking and ttsEngine.isSpeaking() then
+        ttsEngine.stop()
+      end
+    end)
     chatHistory = {}
     lastChatReply = ""
     lastChatUserPrompt = ""
@@ -332,7 +341,11 @@ function showChatDialog()
     end
   end, 1)
   v10[4] = btn(t("Back"), "#F44336", function()
-    chatDlg.dismiss()
+    chatRequestSeq = chatRequestSeq + 1
+    isChatGenerating = false
+    if chatDlg then
+      pcall(function() chatDlg.dismiss() end)
+    end
   end, 1)
 
   local currentModelName = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
@@ -395,6 +408,7 @@ function showChatDialog()
         return
       end
       isChatGenerating = true
+      local reqSeq = chatRequestSeq
       lastChatUserPrompt = userMsg
       local configuredModel = (type(getActiveAIModelName) == "function" and getActiveAIModelName()) or (settings.useCustomAPI and settings.customModel) or settings.selectedModel or "Quick Dictate Pro"
       speak(t("Generating Response, Please Wait"))
@@ -434,6 +448,7 @@ function showChatDialog()
         .. "User: " .. userMsg .. "\nAssistant:"
 
       requestUnifiedAI(promptWithRule, function(replyText, replyingModel)
+        if reqSeq ~= chatRequestSeq then return end
         isChatGenerating = false
         local activeReplyModel = (replyingModel and trim(tostring(replyingModel)) ~= "") and trim(tostring(replyingModel)) or configuredModel
         local cleanReply = decodeResponse(replyText) or ""
@@ -470,6 +485,7 @@ function showChatDialog()
         end)
         service.speak(cleanReply)
       end, function(errCode, errReason)
+        if reqSeq ~= chatRequestSeq then return end
         isChatGenerating = false
         local detail = (type(trim) == "function" and trim(tostring(errReason or ""))) or tostring(errReason or "")
         local msg = t("Error! Please try again.")
@@ -493,4 +509,14 @@ function showChatDialog()
   end
 
   chatDlg = dlgCreate(t("Chat with AI"), tbl)
+  pcall(function()
+    if chatDlg and chatDlg.setOnDismissListener then
+      chatDlg.setOnDismissListener({
+        onDismiss = function()
+          chatRequestSeq = chatRequestSeq + 1
+          isChatGenerating = false
+        end,
+      })
+    end
+  end)
 end

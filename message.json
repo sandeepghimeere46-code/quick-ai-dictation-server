@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "1.9",
-  "updated_at": "2026-12-20T14:32:43Z",
-  "message": "Quick AI Dictation v1.9 is now available!\n\nWhat's New:\n1. Voice Dictation Draft Protection: automatically saves & inserts raw spoken text if online AI fails.\n2. Configured TTS Speed/Pitch + Stop Toggle on Chat Speak Reply.\n3. Instant Offline Check in Chat & Updater + Preserved Failed Chat Prompts (no retyping!).\n4. More Spoken Voice Commands: quotes, parentheses, bullet points, @, #, slash, hyphen, dash.\n5. 1-Tap Export (.txt) in Dictation History & Chat with AI (417 keys across 17 languages).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "2.0",
+  "updated_at": "2026-12-24T15:24:39Z",
+  "message": "Quick AI Dictation v2.0 (Public Stability Release) is now available!\n\nWhat's New:\n1. Crash-proof accessibility text-box inspection and accurate clipboard/no-textbox alerts.\n2. Reliable Speech Recognition across Android devices (availability guard, safe locale fallback, no silent empty matches, clean dialog transitions).\n3. Zero Chat deadlocks: cancelling or closing Chat with AI mid-reply cleanly unlocks future prompts and discards stale replies.\n4. Safer One-Tap Updates: validates downloaded Lua syntax before modifying files, prevents duplicate clicks, and rolls back automatically on write failures.\n5. Auto-adds https:// to Base URLs if omitted and immediately restores English UI + default TTS settings on Factory Reset.\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
 }

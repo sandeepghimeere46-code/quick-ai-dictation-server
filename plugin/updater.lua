@@ -1,7 +1,8 @@
-PLUGIN_VERSION_CODE = 10
-PLUGIN_VERSION_NAME = "1.9"
+PLUGIN_VERSION_CODE = 11
+PLUGIN_VERSION_NAME = "2.0"
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
 updateDlg = nil
+local isUpdatingNow = false
 
 function formatWhatsNewMultiline(rawVal)
   local lines = {}
@@ -34,6 +35,15 @@ function getLocalVersionCode()
     return PLUGIN_VERSION_CODE
   end
   return saved
+end
+
+function getLocalVersionName()
+  local savedCodeStr = (type(getPrefString) == "function" and getPrefString("installed_version_code", tostring(PLUGIN_VERSION_CODE))) or tostring(PLUGIN_VERSION_CODE)
+  local savedCode = tonumber(savedCodeStr) or PLUGIN_VERSION_CODE
+  if PLUGIN_VERSION_CODE > savedCode then
+    return PLUGIN_VERSION_NAME
+  end
+  return (type(getPrefString) == "function" and getPrefString("installed_version_name", PLUGIN_VERSION_NAME)) or PLUGIN_VERSION_NAME
 end
 
 function fetchUpdateManifest(onDone)
@@ -76,9 +86,18 @@ function fetchUpdateManifest(onDone)
 end
 
 function applyOneTapUpdate(manifest, onProgress, onDone)
+  if isUpdatingNow then
+    if onDone then onDone(false, "Update already in progress") end
+    return
+  end
   if type(manifest) ~= "table" or type(manifest.files) ~= "table" or #manifest.files == 0 then
     if onDone then onDone(false, "No update files listed in manifest") end
     return
+  end
+  isUpdatingNow = true
+  local function finishUpdate(ok, msg)
+    isUpdatingNow = false
+    if onDone then onDone(ok, msg) end
   end
 
   -- Auto-backup user settings, dictionary, custom styles, and presets before applying update
@@ -88,6 +107,14 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
 
   local staged = {}
   local total = #manifest.files
+
+  local function readFileBytesSafe(pathStr)
+    local f = io.open(pathStr, "rb")
+    if not f then return nil end
+    local d = f:read("*all")
+    f:close()
+    return d
+  end
 
   local function writeFileSafe(pathStr, content)
     local parent = pathStr:match("^(.*)/[^/]+$")
@@ -105,10 +132,18 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
 
   local function fetchIdx(idx)
     if idx > total then
+      local snapshots = {}
       for _, item in ipairs(staged) do
-        local okWrite = writeFileSafe(tostring(pluginDir or "") .. item.path, item.data)
+        local dstPath = tostring(pluginDir or "") .. item.path
+        snapshots[dstPath] = readFileBytesSafe(dstPath)
+        local okWrite = writeFileSafe(dstPath, item.data)
         if not okWrite then
-          if onDone then onDone(false, "Failed saving " .. tostring(item.path)) end
+          for prevPath, prevData in pairs(snapshots) do
+            if prevData ~= nil then
+              pcall(writeFileSafe, prevPath, prevData)
+            end
+          end
+          finishUpdate(false, "Failed saving " .. tostring(item.path))
           return
         end
         if dataDir and dataDir ~= "" and dataDir ~= pluginDir then
@@ -119,7 +154,7 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
       local newVer = tostring(manifest.version or PLUGIN_VERSION_NAME)
       save("installed_version_code", newCode)
       save("installed_version_name", newVer)
-      if onDone then onDone(true, "Updated to v" .. newVer) end
+      finishUpdate(true, "Updated to v" .. newVer)
       return
     end
 
@@ -127,7 +162,7 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
     local relPath = trim(entry.path or "")
     local fileUrl = trim(entry.url or "")
     if relPath == "" or fileUrl == "" then
-      if onDone then onDone(false, "Invalid file entry at index " .. idx) end
+      finishUpdate(false, "Invalid file entry at index " .. idx)
       return
     end
     if onProgress then
@@ -153,7 +188,7 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
             if attempt < 2 then
               downloadOne(attempt + 1)
             else
-              if onDone then onDone(false, "Download timed out for " .. relPath) end
+              finishUpdate(false, "Download timed out for " .. relPath)
             end
           end
           guardTimer.start()
@@ -168,15 +203,23 @@ function applyOneTapUpdate(manifest, onProgress, onDone)
           if attempt < 2 then
             downloadOne(attempt + 1)
           else
-            if onDone then onDone(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")") end
+            finishUpdate(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")")
           end
           return
         end
         if relPath:match("%.lua$") then
           local head = body:sub(1, 40)
           if head:find("^%s*<!?[dD][oO][cC][tT][yY][pP][eE]") or head:find("^%s*<[hH][tT][mM][lL]") or head:find("^404:") then
-            if onDone then onDone(false, "Invalid Lua download for " .. relPath) end
+            finishUpdate(false, "Invalid Lua download for " .. relPath)
             return
+          end
+          local loader = loadstring or load
+          if type(loader) == "function" then
+            local okChunk = loader(body)
+            if type(okChunk) ~= "function" then
+              finishUpdate(false, "Syntax error in downloaded " .. relPath)
+              return
+            end
           end
         end
         table.insert(staged, { path = relPath, data = body })
@@ -195,7 +238,7 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
     updateDlg = nil
   end
   local activeManifest = prefetchedManifest
-  local localVer = (type(getPrefString) == "function" and getPrefString("installed_version_name", PLUGIN_VERSION_NAME)) or PLUGIN_VERSION_NAME
+  local localVer = getLocalVersionName()
   local localCode = getLocalVersionCode()
 
   local layout = {

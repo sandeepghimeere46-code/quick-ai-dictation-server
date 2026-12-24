@@ -641,6 +641,9 @@ function dispatchSingleCustomEndpoint(baseUrl, apiKey, modelName, promptText, on
   if requestedModel == "" then
     requestedModel = "gpt-4o-mini"
   end
+  if url:find("^[^:/]+%.") and not url:find("^https?://") then
+    url = "https://" .. url
+  end
   if url == "" then
     if onError then onError(0, "Base URL empty") end
     return
@@ -1034,7 +1037,7 @@ function showEmojiSelectionDialog(inputText, extra, onDone)
 end
 
 function deliverOutputText(targetNode, outputText, clearFirst)
-  local nodeToUse = targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+  local nodeToUse = targetNode or getEditTextSafe()
   local inserted = false
   if nodeToUse then
     local okIns = pcall(function()
@@ -1043,12 +1046,17 @@ function deliverOutputText(targetNode, outputText, clearFirst)
       end
       service.insert(nodeToUse, outputText)
     end)
-    inserted = okIns
+    inserted = (okIns == true)
   end
-  if not inserted and settings.autoCopyWhenTextBoxUnavailable then
-    pcall(function() service.copy(outputText) end)
-    service.speak(t("Text copied to clipboard because text box is not available"))
-    speakText(outputText)
+  if not inserted then
+    if settings.autoCopyWhenTextBoxUnavailable or settings.copyToClipboard then
+      pcall(function() service.copy(outputText) end)
+      service.speak(t("Text copied to clipboard because text box is not available"))
+      speakText(outputText)
+    else
+      service.speak(t("Text box is not available on the screen."))
+      speakText(outputText)
+    end
     return false
   end
   if settings.copyToClipboard then
@@ -1062,7 +1070,7 @@ function enhanceResult(arg, noProcess, meta)
   if not noProcess then
     arg = filterAIResponse(arg) or ""
     arg = fixPunct(arg)
-    local ed = meta.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    local ed = meta.targetNode or getEditTextSafe()
     local nl = prefs.getString("new_line_option", "nothing")
     if nl == "space" then
       arg = arg .. " "
@@ -1202,6 +1210,16 @@ function applySpokenCommands(text)
   return out
 end
 
+function getEditTextSafe()
+  local ok, ed = pcall(function()
+    return service.getEditText()
+  end)
+  if ok then
+    return ed
+  end
+  return nil
+end
+
 function isDeviceOffline()
   local okNet, offline = pcall(function()
     local connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE)
@@ -1242,7 +1260,7 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
     or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
     or normalizeTextStyle(settings.selectedMode)
   if wordCount == 1 and activeStyleId == "normal" and not effectiveTranslate then
-    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    local ed = opts.targetNode or getEditTextSafe()
     if type(recordDictationHistory) == "function" then
       pcall(recordDictationHistory, rawOriginal, processed, activeStyleId, false)
     end
@@ -1258,7 +1276,7 @@ if settings.useAIMode and isDeviceOffline() then
       service.speak(t("Speech error: Network error"))
       return
     end
-    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    local ed = opts.targetNode or getEditTextSafe()
     if type(recordDictationHistory) == "function" then
       pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
     end
@@ -1319,7 +1337,7 @@ if settings.useAIMode and isDeviceOffline() then
         if type(recordDictationHistory) == "function" then
           pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
         end
-        local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+        local ed = opts.targetNode or getEditTextSafe()
         deliverOutputText(ed, processed, false)
         local fallbackMsg = t("AI unavailable, saved raw text")
         if detail ~= "" then
@@ -1336,7 +1354,7 @@ if settings.useAIMode and isDeviceOffline() then
       end
     end)
   else
-    local ed = opts.targetNode or (pcall(function() return service.getEditText() end) and service.getEditText())
+    local ed = opts.targetNode or getEditTextSafe()
     if type(recordDictationHistory) == "function" then
       pcall(recordDictationHistory, rawOriginal, processed, "normal", false)
     end
@@ -1408,7 +1426,20 @@ local function getSpeechErrorMessage(errCode)
   return t(map[code] or "Error! Please try again.")
 end
 
+speechLoopEpoch = 0
+
 function runSpeechRecognition(langName, allowContinuous, onTextCallback)
+  local currentEpoch = speechLoopEpoch
+  local okAvail, isAvail = pcall(function()
+    if SpeechRecognizer and SpeechRecognizer.isRecognitionAvailable then
+      return SpeechRecognizer.isRecognitionAvailable(this)
+    end
+    return true
+  end)
+  if okAvail and isAvail == false then
+    service.speak(t("Speech recognition is not available on this device"))
+    return
+  end
   if settings.vibrateOnStartEnd then
     vibrate(85)
   end
@@ -1430,8 +1461,8 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
       listenerFinished = true
       local scheduleContinuousLang = nil
       local matches = resultsBundle and resultsBundle.getParcelableArrayList and resultsBundle.getParcelableArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-      if matches and matches.size() > 0 then
-        local recognized = tostring(matches.get(0) or "")
+      local recognized = (matches and matches.size() > 0) and tostring(matches.get(0) or "") or ""
+      if trim(recognized) ~= "" then
         local normalizedCmd = trim(recognized):lower():gsub("[%.!%?]+$", "")
         if allowContinuous and settings.useContinuousVoiceDictation and not onTextCallback and (normalizedCmd == "stop dictation" or normalizedCmd == "stop listening") then
           service.speak(t("Continuous dictation stopped"))
@@ -1450,10 +1481,12 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
             end
           end
           handleCommand(recognized, tgtLang)
-          if allowContinuous and settings.useContinuousVoiceDictation then
+          if allowContinuous and settings.useContinuousVoiceDictation and currentEpoch == speechLoopEpoch then
             scheduleContinuousLang = (langName == settings.selectedTargetLanguage and settings.selectedTargetLanguage) or settings.selectedLanguage
           end
         end
+      else
+        service.speak(t("Speech error: No speech detected"))
       end
       if settings.playSound then
         pcall(function() service.playSoundTick() end)
@@ -1464,9 +1497,11 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
       end
       unregisterProximitySensor()
       releaseWakeLockSafe()
-      if scheduleContinuousLang then
+      if scheduleContinuousLang and currentEpoch == speechLoopEpoch then
         task(300, function()
-          runSpeechRecognition(scheduleContinuousLang, true)
+          if currentEpoch == speechLoopEpoch then
+            runSpeechRecognition(scheduleContinuousLang, true)
+          end
         end)
       end
     end,
@@ -1489,7 +1524,7 @@ function runSpeechRecognition(langName, allowContinuous, onTextCallback)
   local okListen = pcall(function()
     local intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[langName])
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageCodes[langName] or "en-US")
     intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, this.getPackageName())
     local silenceMs = tonumber(settings.speechTimeoutMs) or 0
     if silenceMs > 0 then
@@ -1541,7 +1576,7 @@ end
 
 local function runEnhanceFromTextBox(isTargetMode, waitSpeechKey)
   task(5, function()
-    local node = service.getEditText()
+    local node = getEditTextSafe()
     if not node then
       service.speak(t("Text box is not available on the screen."))
       return
@@ -1839,9 +1874,11 @@ function showCustomAPIDialog()
         btn(t("OK"), "#16A34A", function()
           vibrate()
           local u = trim(tostring(custom_base_url_input.getText()))
+          if u ~= "" and not u:find("^https?://") then u = "https://" .. u end
           local k = trim(tostring(custom_api_key_input.getText()))
           local m = trim(tostring(custom_model_input.getText()))
           local fu = trim(tostring(custom_fallback_base_url_input.getText()))
+          if fu ~= "" and not fu:find("^https?://") then fu = "https://" .. fu end
           local fk = trim(tostring(custom_fallback_api_key_input.getText()))
           local fm = trim(tostring(custom_fallback_model_input.getText()))
           local fbDefault = custom_fallback_default_switch and custom_fallback_default_switch.isChecked() or false
@@ -3790,6 +3827,7 @@ function clearAllSettings()
     autoCheckUpdates = true,
   }
   loadTranslationStrings()
+  updateTTS()
 end
 
 function showBackupRestoreDialog()
@@ -4198,6 +4236,7 @@ function showConfirmationDialog()
 end
 
 function dismissOpenDialogs()
+  speechLoopEpoch = (speechLoopEpoch or 0) + 1
   local dialogs = {
     subSettingsDlg, settingsMainDlg, actionPickerDlg, actionMenuDlg, updateDlg,
     textStyleDlg, customStyleDlg, customStyleItemDlg, presetsDlg, presetItemDlg, presetEditDlg,
@@ -4217,7 +4256,7 @@ function checkOpeningConfiguration()
   local now = os.time()
   local cfg = settings.openingConfiguration
   if cfg == "text_box_not_available" then
-    local ed = service.getEditText()
+    local ed = getEditTextSafe()
     if ed == nil then
       return "settings_no_ticker"
     end
@@ -4231,7 +4270,7 @@ function checkOpeningConfiguration()
     return "settings_no_ticker"
   end
   if cfg == "text_box_available_double_tap" then
-    local ed = service.getEditText()
+    local ed = getEditTextSafe()
     if ed == nil then
       service.speak(t("Text box is not available on the screen."))
       return "no_action"

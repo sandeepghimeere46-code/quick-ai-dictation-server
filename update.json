@@ -1,8 +1,8 @@
 {
   "name": "Quick AI Dictation",
-  "version": "1.9",
-  "version_code": 10,
-  "whats_new": "1. Protected spoken voice dictations on online AI errors: raw dictated text is automatically saved to Dictation History and inserted/copied as a fallback instead of being lost.\n2. Upgraded Chat with AI Speak Reply to use configured TTS Speech Speed, Pitch, and proximity stop, with a 1-tap toggle to stop reading mid-reply.\n3. Added global offline detection for faster Chat with AI and Auto-Updater feedback, plus automatic restoration of unsent prompts if a Chat request fails.\n4. Expanded Spoken Voice Commands with parentheses, quotes, bullet points, at sign (@), hashtag (#), slash (/), hyphen, and dash.\n5. Added 1-tap Export to .txt in both Dictation History and Chat with AI (417 keys synced across all 17 UI languages).",
+  "version": "2.0",
+  "version_code": 11,
+  "whats_new": "1. Hardened accessibility text-box detection (getEditTextSafe) and fixed deliverOutputText feedback when no text box is focused or auto-copy is off.\n2. Hardened Speech Recognition for public devices: availability check, safe default locale fallback, clear feedback on empty speech matches, and background loop cancellation when opening dialogs.\n3. Eliminated Chat with AI request deadlocks on dismiss/back/clear via request sequence tokens, stopping stale late replies from modifying reopened chats.\n4. Hardened One-Tap Auto-Updater with pre-install Lua syntax verification, concurrent update lock, synced version display, and automatic rollback if any file write fails.\n5. Normalized Custom Base URLs missing https:// automatically and ensured Factory Reset restores English UI strings and TTS rate/pitch immediately.",
   "files": [
     {
       "path": "S_S/S M.mp3",
@@ -122,7 +122,7 @@
       "path": "c_w_a.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/c_w_a.lua",
       "min_bytes": 50,
-      "sha256": "852085b4fd79065fcfff29674f17da7b2c8431d6a3d64b602501eceb8194d639"
+      "sha256": "badffb15b888fc41d7b2ee1008a359ecd33dd4fa9558247528425a2309daa473"
     },
     {
       "path": "devs.lua",
@@ -152,7 +152,7 @@
       "path": "main.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/main.lua",
       "min_bytes": 50,
-      "sha256": "c5a0faa1da52b4b1ed08dfd7523da74463dcc66976f04657056ba5e2c5756ade"
+      "sha256": "a245d0b210e326fef6243a26e4081ef865c5096925106902bf37a4c2d26242a8"
     },
     {
       "path": "text_styles.lua",
@@ -164,7 +164,7 @@
       "path": "updater.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/updater.lua",
       "min_bytes": 50,
-      "sha256": "3a06fd24b3e6bdccb506dd0f6aed9d4ee9c0e307ef72ef6308bf1fb309601945"
+      "sha256": "25b32b97593da7183d551932f46adb8da9af8b67a0b7b12d2926fe379bc0e19d"
     }
   ]
 }
