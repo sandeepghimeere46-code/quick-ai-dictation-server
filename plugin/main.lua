@@ -142,10 +142,61 @@ function ensureDirExists(dirPath)
   end)
 end
 
-function dlgCreate(title, layout2)
+local function prepareLayoutAccessibility(node, fallbackTitle, backRef)
+  if type(node) ~= "table" then return end
+  local cls = node[1]
+  local isInteractive = (cls == Button or cls == Switch or cls == CheckBox or cls == EditText or cls == Spinner or cls == SeekBar or cls == RadioButton or cls == ToggleButton)
+  if isInteractive and node.contentDescription == nil then
+    local desc = node.text or node.hint or fallbackTitle
+    if desc and tostring(desc) ~= "" then
+      node.contentDescription = tostring(desc)
+    end
+  end
+  if backRef and backRef.fn == nil and type(node.onClick) == "function" then
+    local lbl = tostring(node.text or "")
+    if lbl == "Back" or (type(t) == "function" and lbl == t("Back")) then
+      backRef.fn = node.onClick
+    end
+  end
+  for i = 1, #node do
+    if type(node[i]) == "table" then
+      prepareLayoutAccessibility(node[i], fallbackTitle, backRef)
+    end
+  end
+end
+
+function dlgCreate(title, layout2, onBackFn)
+  local backRef = { fn = (type(onBackFn) == "function" and onBackFn) or nil }
+  prepareLayoutAccessibility(layout2, title, backRef)
   local d = LuaDialog(this)
   d.setTitle(title)
   d.setView(loadlayout(layout2))
+  pcall(function() d.setCancelable(true) end)
+  pcall(function()
+    if luajava and luajava.createProxy and d.setOnKeyListener then
+      local backKeyCode = (KeyEvent and KeyEvent.KEYCODE_BACK) or 4
+      local actionDown = (KeyEvent and KeyEvent.ACTION_DOWN) or 0
+      local actionUp = (KeyEvent and KeyEvent.ACTION_UP) or 1
+      d.setOnKeyListener(luajava.createProxy("android.content.DialogInterface$OnKeyListener", {
+        onKey = function(_, keyCode, event)
+          if keyCode == backKeyCode then
+            local act = event and event.getAction and event.getAction()
+            if act == actionDown then
+              return true
+            elseif act == actionUp then
+              if type(backRef.fn) == "function" then
+                pcall(backRef.fn)
+              else
+                pcall(function() d.dismiss() end)
+              end
+              return true
+            end
+          end
+          return false
+        end,
+      }))
+    end
+  end)
   d.show()
   return d
 end
@@ -864,13 +915,17 @@ function requestUnifiedAI(promptText, onSuccess, onError)
   end
 end
 
+aiHealthDlg = nil
+
 function refreshDefaultAIModels(onDone)
   local models = getAIModelOptions()
-  local pending = #DEFAULT_FAILOVER_ENDPOINTS
+  local total = #DEFAULT_FAILOVER_ENDPOINTS
+  local pending = total
   local healthy = 0
   local reported = false
+  local details = {}
   if pending == 0 then
-    if onDone then onDone(true, models, DEFAULT_PROVIDER_NAME, 0, 0) end
+    if onDone then onDone(true, models, DEFAULT_PROVIDER_NAME, 0, 0, details) end
     return
   end
   local guardTimer = nil
@@ -882,13 +937,35 @@ function refreshDefaultAIModels(onDone)
         pcall(function() guardTimer.stop() end)
         if not reported then
           reported = true
-          if onDone then onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, #DEFAULT_FAILOVER_ENDPOINTS) end
+          if onDone then onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, total, details) end
         end
       end
       guardTimer.start()
     end)
   end
-  for _, ep in ipairs(DEFAULT_FAILOVER_ENDPOINTS) do
+
+  local function recordResult(idx, epName, isOk, elapsedMs, statusCode, errMsg)
+    if reported then return end
+    details[idx] = {
+      name = epName,
+      ok = (isOk == true),
+      latencyMs = math.max(1, math.floor(elapsedMs or 0)),
+      code = tonumber(statusCode) or 0,
+      error = tostring(errMsg or ""),
+    }
+    if isOk then healthy = healthy + 1 end
+    pending = pending - 1
+    if pending == 0 and not reported then
+      reported = true
+      if guardTimer then pcall(function() guardTimer.stop() end) end
+      if onDone then
+        onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, total, details)
+      end
+    end
+  end
+
+  for idx, ep in ipairs(DEFAULT_FAILOVER_ENDPOINTS) do
+    local t0 = os.clock()
     local payloadTbl = {
       messages = { { role = "user", content = "OK" } },
     }
@@ -898,22 +975,129 @@ function refreshDefaultAIModels(onDone)
     local payload = cjson.encode(payloadTbl)
     Http.post(ep.url, payload, { ["Content-Type"] = "application/json" }, function(code, body)
       if reported then return end
+      local ms = (os.clock() - t0) * 1000
       if code == 200 and body and trim(body) ~= "" then
-        local txt = extractUnifiedReply(body, DEFAULT_PROVIDER_NAME)
+        local txt, _, errMsg = extractUnifiedReply(body, DEFAULT_PROVIDER_NAME)
         if txt and txt ~= "" then
-          healthy = healthy + 1
+          recordResult(idx, ep.id, true, ms, code, "")
+          return
         end
       end
-      pending = pending - 1
-      if pending == 0 and not reported then
-        reported = true
-        if guardTimer then pcall(function() guardTimer.stop() end) end
-        if onDone then
-          onDone(healthy > 0, models, DEFAULT_PROVIDER_NAME, healthy, #DEFAULT_FAILOVER_ENDPOINTS)
-        end
+      if ep.kind == "pollinations_text" then
+        Http.get("https://text.pollinations.ai/OK", function(gCode, gBody)
+          if reported then return end
+          local gms = (os.clock() - t0) * 1000
+          if gCode == 200 and gBody and trim(gBody) ~= "" then
+            local gTxt, _, gErr = extractUnifiedReply(gBody, DEFAULT_PROVIDER_NAME)
+            if gTxt and gTxt ~= "" then
+              recordResult(idx, ep.id, true, gms, gCode, "")
+              return
+            end
+            recordResult(idx, ep.id, false, gms, gCode, gErr or "Empty reply")
+            return
+          end
+          recordResult(idx, ep.id, false, gms, gCode, "HTTP " .. tostring(gCode))
+        end)
+      else
+        recordResult(idx, ep.id, false, ms, code, "HTTP " .. tostring(code))
       end
     end)
   end
+end
+
+function showAIHealthDialog(details)
+  if aiHealthDlg then
+    pcall(function() aiHealthDlg.dismiss() end)
+    aiHealthDlg = nil
+  end
+  local rows = {}
+  local epLabels = {
+    apiaifree = "Primary Endpoint (apiaifree)",
+    pollinations_text = "Secondary Failover (pollinations-text)",
+    pollinations_gen = "Tertiary Failover (pollinations-gen)",
+  }
+  local okCount = 0
+  local list = (type(details) == "table" and details) or {}
+  for idx, ep in ipairs(DEFAULT_FAILOVER_ENDPOINTS) do
+    local d = list[idx]
+    local label = epLabels[ep.id] or ep.id
+    if d and d.ok then
+      okCount = okCount + 1
+      table.insert(rows, label .. ": " .. t("Online") .. " (" .. tostring(d.latencyMs or 0) .. " ms)")
+    elseif d then
+      table.insert(rows, label .. ": " .. t("Unavailable") .. " (" .. tostring(d.error ~= "" and d.error or ("HTTP " .. tostring(d.code or 0))) .. ")")
+    else
+      table.insert(rows, label .. ": " .. t("Timed out"))
+    end
+  end
+  if settings.useCustomAPI then
+    local cu = trim(settings.customBaseUrl or "")
+    local cm = trim(settings.customModel or "gpt-4o-mini")
+    table.insert(rows, "")
+    table.insert(rows, t("Custom API") .. ": " .. (cu ~= "" and (cu .. " (" .. cm .. ")") or t("Not configured")))
+  end
+  local summaryText = table.concat(rows, "\n")
+  local layout = {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    {
+      LinearLayout,
+      orientation = LinearLayout.VERTICAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      padding = "16dp",
+      {
+        TextView,
+        text = t("Quick Dictate Pro") .. " (" .. tostring(okCount) .. "/" .. tostring(#DEFAULT_FAILOVER_ENDPOINTS) .. ")",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#38BDF8",
+        textSize = 15,
+        paddingBottom = "8dp",
+      },
+      {
+        TextView,
+        id = "ai_health_status_text",
+        text = summaryText,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#F8FAFC",
+        backgroundColor = "#1E293B",
+        padding = "12dp",
+        textSize = 13,
+      },
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        layout_marginTop = "12dp",
+        btn(t("Speak"), "#D97706", function()
+          vibrate()
+          service.speak(summaryText)
+        end, 1),
+        btn(t("Retest"), "#0284C7", function()
+          vibrate()
+          service.speak(t("Checking AI availability..."))
+          refreshDefaultAIModels(function(ok, _, provName, hCnt, tCnt, newDetails)
+            if ok then
+              service.speak(t("Quick Dictate Pro ready") .. " (" .. tostring(hCnt) .. "/" .. tostring(tCnt) .. ")")
+            else
+              service.speak(t("Could not reach AI servers") .. " (" .. tostring(provName) .. ")")
+            end
+            showAIHealthDialog(newDetails)
+          end)
+        end, 1),
+        btn(t("Back"), "#475569", function()
+          vibrate()
+          if aiHealthDlg then pcall(function() aiHealthDlg.dismiss() end); aiHealthDlg = nil end
+        end, 1),
+      },
+    },
+  }
+  aiHealthDlg = dlgCreate(t("AI Connection Status"), layout)
 end
 
 function filterAIResponse(arg)
@@ -1618,7 +1802,30 @@ function applySpokenCommands(text)
     return text
   end
   local out = tostring(text)
+  local function isBoundaryBefore(str, idx)
+    if idx <= 1 then return true end
+    local ch = str:sub(idx - 1, idx - 1)
+    if ch:match("[%s%p]") then return true end
+    for _, u in ipairs({ "।", "،", "؟", "。", "，", "！", "？", "、" }) do
+      if idx - #u >= 1 and str:sub(idx - #u, idx - 1) == u then
+        return true
+      end
+    end
+    return false
+  end
+  local function isBoundaryAfter(str, idx)
+    if idx >= #str then return true end
+    local ch = str:sub(idx + 1, idx + 1)
+    if ch:match("[%s%p]") then return true end
+    for _, u in ipairs({ "।", "،", "؟", "。", "，", "！", "？", "、" }) do
+      if str:sub(idx + 1, idx + #u) == u then
+        return true
+      end
+    end
+    return false
+  end
   local rules = {
+    -- English formatting commands
     { pat = "open parenthesis", repl = "(", isNewline = false, attachLeft = false, attachRight = true },
     { pat = "close parenthesis", repl = ")", isNewline = false, attachLeft = true, attachRight = false },
     { pat = "exclamation point", repl = "!", isNewline = false, attachLeft = true, attachRight = false },
@@ -1641,6 +1848,37 @@ function applySpokenCommands(text)
     { pat = "colon", repl = ":", isNewline = false, attachLeft = true, attachRight = false },
     { pat = "slash", repl = "/", isNewline = false, attachLeft = true, attachRight = true },
     { pat = "dash", repl = " - ", isNewline = false, attachLeft = true, attachRight = true },
+    -- Multilingual formatting commands (Nepali, Hindi, Spanish, Portuguese, Indonesian, Turkish, Russian, Arabic)
+    { pat = "नयाँ अनुच्छेद", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "नयाँ हरफ", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "नयाँ लाइन", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "प्रश्नचिह्न", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "पूर्ण विराम", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "अल्पविराम", repl = ",", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "नया पैराग्राफ", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "नई लाइन", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "प्रश्न चिह्न", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "पूर्णविराम", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "signo de interrogación", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "nuevo párrafo", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "nueva línea", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "ponto final", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "novo parágrafo", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "nova linha", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "vírgula", repl = ",", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "paragraf baru", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "baris baru", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "tanda tanya", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "yeni paragraf", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "yeni satır", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "новая строка", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "новый абзац", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "вопросительный знак", repl = "?", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "فقرة جديدة", repl = "\n\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "سطر جديد", repl = "\n", isNewline = true, attachLeft = true, attachRight = true },
+    { pat = "علامة استفهام", repl = "؟", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "فاصلة", repl = "،", isNewline = false, attachLeft = true, attachRight = false },
+    { pat = "نقطة", repl = ".", isNewline = false, attachLeft = true, attachRight = false },
   }
   for _, rule in ipairs(rules) do
     local pat = rule.pat
@@ -1650,8 +1888,8 @@ function applySpokenCommands(text)
     while true do
       local s, e = lowerOut:find(pat, pos, true)
       if not s then break end
-      local beforeOk = (s == 1) or (out:sub(s - 1, s - 1):match("[%s%p]") ~= nil)
-      local afterOk = (e == #out) or (out:sub(e + 1, e + 1):match("[%s%p]") ~= nil)
+      local beforeOk = isBoundaryBefore(out, s)
+      local afterOk = isBoundaryAfter(out, e)
       if beforeOk and afterOk then
         local rawLeft = out:sub(1, s - 1)
         local left = (rule.attachLeft ~= false) and rawLeft:gsub("[ \t]+$", "") or rawLeft
@@ -1681,6 +1919,26 @@ function applySpokenCommands(text)
     { pat = "delete last word", mode = "word" },
     { pat = "undo last word", mode = "word" },
     { pat = "remove last word", mode = "word" },
+    -- Multilingual edit commands
+    { pat = "पछिल्लो वाक्य हटाऊ", mode = "clause" },
+    { pat = "अन्तिम शब्द हटाऊ", mode = "word" },
+    { pat = "सबै मेटाऊ", mode = "clear_all" },
+    { pat = "सबै हटाऊ", mode = "clear_all" },
+    { pat = "पिछला शब्द हटाओ", mode = "word" },
+    { pat = "सब कुछ मिटाओ", mode = "clear_all" },
+    { pat = "सब साफ़ करो", mode = "clear_all" },
+    { pat = "borrar todo", mode = "clear_all" },
+    { pat = "borra eso", mode = "clause" },
+    { pat = "apagar tudo", mode = "clear_all" },
+    { pat = "desfazer isso", mode = "clause" },
+    { pat = "hapus semua", mode = "clear_all" },
+    { pat = "hapus itu", mode = "clause" },
+    { pat = "hepsini temizle", mode = "clear_all" },
+    { pat = "bunu sil", mode = "clause" },
+    { pat = "очисти всё", mode = "clear_all" },
+    { pat = "отмени это", mode = "clause" },
+    { pat = "امسح الكل", mode = "clear_all" },
+    { pat = "تراجع عن ذلك", mode = "clause" },
   }
   while true do
     local lowerOut = out:lower()
@@ -1690,8 +1948,8 @@ function applySpokenCommands(text)
       while true do
         local s, e = lowerOut:find(ep.pat, searchPos, true)
         if not s then break end
-        local beforeOk = (s == 1) or (out:sub(s - 1, s - 1):match("[%s%p]") ~= nil)
-        local afterOk = (e == #out) or (out:sub(e + 1, e + 1):match("[%s%p]") ~= nil)
+        local beforeOk = isBoundaryBefore(out, s)
+        local afterOk = isBoundaryAfter(out, e)
         if beforeOk and afterOk then
           if not bestS or s < bestS then
             bestS, bestE, bestMode = s, e, ep.mode
@@ -1718,7 +1976,7 @@ function applySpokenCommands(text)
         leftKept = ""
       end
     elseif bestMode == "clause" then
-      local leftForClause = leftRaw:gsub("[ \t]*[%.!%?]+$", "")
+      local leftForClause = leftRaw:gsub("[ \t]*[%.!%?।،؟]+$", "")
       local lastBoundary = leftForClause:match("^.*()[%.!%?\n]")
       if lastBoundary then
         leftKept = leftForClause:sub(1, lastBoundary)
@@ -3491,10 +3749,12 @@ function bindSettingSwitch(sw, propName, prefKey, onKey, offKey, onChange)
 end
 
 function makeSwitchItem(idName, labelKey, checkedVal, enabledVal)
+  local lbl = t(labelKey)
   local item = {
     Switch,
     id = idName,
-    text = t(labelKey),
+    text = lbl,
+    contentDescription = lbl,
     layout_width = "fill",
     layout_height = "wrap_content",
     checked = checkedVal,
@@ -4018,12 +4278,13 @@ function showAISettingsDialog()
         onClick = function()
           vibrate()
           service.speak(t("Checking AI availability..."))
-          refreshDefaultAIModels(function(ok, _, provName, healthyCount, totalCount)
+          refreshDefaultAIModels(function(ok, _, provName, healthyCount, totalCount, details)
             if ok then
               service.speak(t("Quick Dictate Pro ready") .. " (" .. tostring(healthyCount) .. "/" .. tostring(totalCount) .. ")")
             else
               service.speak(t("Could not reach AI servers") .. " (" .. tostring(provName) .. ")")
             end
+            showAIHealthDialog(details)
           end)
         end,
       },
@@ -5083,20 +5344,73 @@ function backupSettings(isAutoPreUpdate)
   return false, nil
 end
 
-function restoreSettings()
+restorePreviewDlg = nil
+
+function loadBackupFileDecoded()
   local f = io.open(dataDir .. "Quick AI Dictation Backup.json", "r")
   if not f and pluginDir and pluginDir ~= "" then
     f = io.open(pluginDir .. "Quick AI Dictation Backup.json", "r")
   end
   if not f then
-    return false, t("Backup file not found")
+    return nil, t("Backup file not found")
   end
   local raw = f:read("*all")
   f:close()
   local okDec, decoded = pcall(cjson.decode, raw)
   if not okDec or type(decoded) ~= "table" then
-    return false, "Invalid backup file format"
+    return nil, t("Invalid backup file format")
   end
+  return decoded, nil
+end
+
+function getBackupSummaryCounts(decoded)
+  local function countDict(tObj)
+    if type(tObj) ~= "table" then return 0 end
+    local n = 0
+    for _ in pairs(tObj) do n = n + 1 end
+    return n
+  end
+  local function countJsonTable(strVal)
+    local rawStr = trim(tostring(strVal or ""))
+    if rawStr == "" then return 0 end
+    local ok, parsed = pcall(cjson.decode, rawStr)
+    if not ok or type(parsed) ~= "table" then return 0 end
+    return (#parsed > 0) and #parsed or countDict(parsed)
+  end
+  return {
+    styles = countJsonTable(decoded.customStylesJson or decoded.custom_styles_json),
+    presets = countJsonTable(decoded.savedProfilesJson or decoded.saved_profiles_json),
+    appRules = countJsonTable(decoded.appStyleRulesJson or decoded.app_style_rules_json),
+    dictionary = countDict(decoded.word_dictionary),
+    snippets = countJsonTable(decoded.voiceSnippetsJson or decoded.voice_snippets_json),
+    dictationHistory = type(decoded.dictation_history) == "table" and #decoded.dictation_history or 0,
+    chatMessages = (type(decoded.chat_history) == "table" and type(decoded.chat_history.messages) == "table") and #decoded.chat_history.messages or 0,
+    hasStats = trim(tostring(decoded.dictationStatsJson or decoded.dictation_stats_json or "")) ~= "",
+    hasApiKeys = decoded._api_keys_omitted ~= true and trim(tostring(decoded.customApiKey or decoded.custom_api_key or "")) ~= "",
+  }
+end
+
+function restoreSettings(preDecoded, restoreSelection)
+  local decoded = preDecoded
+  if type(decoded) ~= "table" then
+    local errMsg
+    decoded, errMsg = loadBackupFileDecoded()
+    if not decoded then
+      return false, errMsg or t("Backup file not found")
+    end
+  end
+
+  local sel = (type(restoreSelection) == "table" and restoreSelection) or {
+    general = true,
+    ai = true,
+    presets = true,
+    appRules = true,
+    dictionary = true,
+    snippets = true,
+    stats = true,
+    apiKeys = true,
+    history = true,
+  }
 
   local function pickBool(camel, snake, def)
     if decoded[camel] ~= nil then return decoded[camel] end
@@ -5104,76 +5418,114 @@ function restoreSettings()
     return def
   end
 
-  settings.selectedLanguage = decoded.selectedLanguage or decoded.selected_language or "English (United States)"
-  settings.selectedTargetLanguage = decoded.selectedTargetLanguage or decoded.selected_target_language or "English (United States)"
-  settings.selectedModel = normalizeDefaultAIModel(decoded.selectedModel or decoded.selected_model or DEFAULT_PROVIDER_NAME)
-  settings.selectedMode = normalizeTextStyle(decoded.selectedMode or decoded.selected_mode or "normal")
-  settings.customStylePrompt = decoded.customStylePrompt or decoded.custom_style_prompt or ""
-  settings.recentTextStyles = decoded.recentTextStyles or decoded.recent_text_styles or ""
-  settings.customStylesJson = decoded.customStylesJson or decoded.custom_styles_json or ""
-  settings.savedProfilesJson = decoded.savedProfilesJson or decoded.saved_profiles_json or ""
-  settings.appStyleRulesJson = decoded.appStyleRulesJson or decoded.app_style_rules_json or ""
-  settings.customAiPersona = decoded.customAiPersona or decoded.custom_ai_persona or ""
-  settings.voiceSnippetsJson = decoded.voiceSnippetsJson or decoded.voice_snippets_json or ""
-  settings.dictationStatsJson = decoded.dictationStatsJson or decoded.dictation_stats_json or ""
-  settings.includeHistoryInBackup = (pickBool("includeHistoryInBackup", "include_history_in_backup", false) == true)
-  settings.privacyShield = (pickBool("privacyShield", "privacy_shield", false) == true)
-  settings.shortReplyVerbatim = (pickBool("shortReplyVerbatim", "short_reply_verbatim", false) == true)
-  settings.multilingualPreserve = (pickBool("multilingualPreserve", "multilingual_preserve", false) == true)
-  settings.welcomeCompleted = (pickBool("welcomeCompleted", "welcome_completed", true) == true)
-  settings.enableAppStyleRules = (pickBool("enableAppStyleRules", "enable_app_style_rules", false) == true)
-  settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
-  settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
-  settings.speechTimeoutMs = tonumber(decoded.speechTimeoutMs or decoded.speech_timeout_ms or 0) or 0
-  settings.ttsSpeechRate = tonumber(decoded.ttsSpeechRate or decoded.tts_speech_rate or 1.0) or 1.0
-  settings.ttsPitch = tonumber(decoded.ttsPitch or decoded.tts_pitch or 1.0) or 1.0
-  settings.customBaseUrl = decoded.customBaseUrl or decoded.custom_base_url or ""
-  if decoded._api_keys_omitted ~= true then
-    settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
-    settings.customFallbackApiKey = decoded.customFallbackApiKey or decoded.custom_fallback_api_key or ""
+  if sel.general ~= false then
+    settings.selectedLanguage = decoded.selectedLanguage or decoded.selected_language or "English (United States)"
+    settings.selectedTargetLanguage = decoded.selectedTargetLanguage or decoded.selected_target_language or "English (United States)"
+    settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
+    settings.speechTimeoutMs = tonumber(decoded.speechTimeoutMs or decoded.speech_timeout_ms or 0) or 0
+    settings.ttsSpeechRate = tonumber(decoded.ttsSpeechRate or decoded.tts_speech_rate or 1.0) or 1.0
+    settings.ttsPitch = tonumber(decoded.ttsPitch or decoded.tts_pitch or 1.0) or 1.0
+    settings.currentUILang = decoded.currentUILang or decoded.selected_ui_language or "English"
+    settings.welcomeCompleted = (pickBool("welcomeCompleted", "welcome_completed", true) == true)
+    local restoredOpenCfg = decoded.openingConfiguration or decoded.opening_configuration or "text_box_not_available"
+    if restoredOpenCfg ~= "text_box_not_available" and restoredOpenCfg ~= "text_box_available_double_tap" and restoredOpenCfg ~= "focus_not_on_text_box" then
+      restoredOpenCfg = "text_box_not_available"
+    end
+    settings.openingConfiguration = restoredOpenCfg
+    settings.includeApiKeysInBackup = (pickBool("includeApiKeysInBackup", "include_api_keys_in_backup", true) ~= false)
+    settings.includeHistoryInBackup = (pickBool("includeHistoryInBackup", "include_history_in_backup", false) == true)
+    settings.autoCopyWhenTextBoxUnavailable = pickBool("autoCopyWhenTextBoxUnavailable", "auto_copy_when_textbox_unavailable", false)
+    settings.copyToClipboard = pickBool("copyToClipboard", "copy_to_clipboard", false)
+    settings.playSound = pickBool("playSound", "play_sound", true)
+    settings.vibrateOnStartEnd = pickBool("vibrateOnStartEnd", "vibrate_on_start_end", true)
+    settings.translateText = pickBool("translateText", "translate_text", false)
+    settings.useContinuousVoiceDictation = pickBool("useContinuousVoiceDictation", "use_continuous_voice_dictation", false)
+    settings.useCustomMode = pickBool("useCustomMode", "use_custom_mode", false)
+    settings.voiceInsertMode = normalizeInsertMode(decoded.voiceInsertMode or decoded.voice_insert_mode or "insert_without_clearing", "insert_without_clearing")
+    settings.enhanceInsertMode = normalizeInsertMode(decoded.enhanceInsertMode or decoded.enhance_insert_mode or "clear_and_insert", "clear_and_insert")
+    settings.showPreview = (pickBool("showPreview", "show_preview", false) == true)
+    settings.announceTTS = pickBool("announceTTS", "announce_tts", true)
+    settings.playSettingsSound = pickBool("playSettingsSound", "play_settings_sound", true)
+    settings.autoCheckUpdates = (pickBool("autoCheckUpdates", "auto_check_updates", true) ~= false)
+    if decoded.new_line_option then
+      save("new_line_option", decoded.new_line_option)
+    end
+    if decoded.custom_action_menu_json ~= nil then
+      save("custom_action_menu_json", tostring(decoded.custom_action_menu_json))
+    elseif decoded.customActionMenuJson ~= nil then
+      save("custom_action_menu_json", tostring(decoded.customActionMenuJson))
+    end
+    if decoded.recent_languages then
+      save("recent_languages", decoded.recent_languages)
+      recentLanguages = {}
+      for lang in decoded.recent_languages:gmatch("[^,]+") do
+        table.insert(recentLanguages, lang)
+      end
+    end
   end
-  settings.customModel = decoded.customModel or decoded.custom_model or "gpt-4o-mini"
-  settings.customFallbackBaseUrl = decoded.customFallbackBaseUrl or decoded.custom_fallback_base_url or ""
-  settings.customFallbackModel = decoded.customFallbackModel or decoded.custom_fallback_model or "gpt-4o-mini"
-  settings.fallbackToDefaultAI = (pickBool("fallbackToDefaultAI", "fallback_to_default_ai", true) ~= false)
-  settings.currentUILang = decoded.currentUILang or decoded.selected_ui_language or "English"
-  local restoredOpenCfg = decoded.openingConfiguration or decoded.opening_configuration or "text_box_not_available"
-  if restoredOpenCfg ~= "text_box_not_available" and restoredOpenCfg ~= "text_box_available_double_tap" and restoredOpenCfg ~= "focus_not_on_text_box" then
-    restoredOpenCfg = "text_box_not_available"
-  end
-  settings.openingConfiguration = restoredOpenCfg
-  settings.includeApiKeysInBackup = (pickBool("includeApiKeysInBackup", "include_api_keys_in_backup", true) ~= false)
-  settings.autoCopyWhenTextBoxUnavailable = pickBool("autoCopyWhenTextBoxUnavailable", "auto_copy_when_textbox_unavailable", false)
-  settings.copyToClipboard = pickBool("copyToClipboard", "copy_to_clipboard", false)
-  settings.useAIMode = pickBool("useAIMode", "use_ai_mode", true)
-  settings.addEmoji = pickBool("addEmoji", "add_emoji", true)
-  settings.selectiveEmojiMode = pickBool("selectiveEmojiMode", "selective_emoji_mode", false)
-  settings.playSound = pickBool("playSound", "play_sound", true)
-  settings.vibrateOnStartEnd = pickBool("vibrateOnStartEnd", "vibrate_on_start_end", true)
-  settings.translateText = pickBool("translateText", "translate_text", false)
-  settings.useContinuousVoiceDictation = pickBool("useContinuousVoiceDictation", "use_continuous_voice_dictation", false)
-  settings.useCustomMode = pickBool("useCustomMode", "use_custom_mode", false)
-  settings.voiceInsertMode = normalizeInsertMode(decoded.voiceInsertMode or decoded.voice_insert_mode or "insert_without_clearing", "insert_without_clearing")
-  settings.enhanceInsertMode = normalizeInsertMode(decoded.enhanceInsertMode or decoded.enhance_insert_mode or "clear_and_insert", "clear_and_insert")
-  settings.showPreview = (pickBool("showPreview", "show_preview", false) == true)
-  settings.provideContextForAI = pickBool("provideContextForAI", "provide_context_for_ai", false)
-  settings.announceTTS = pickBool("announceTTS", "announce_tts", true)
-  settings.useCustomAPI = pickBool("useCustomAPI", "use_custom_api", false)
-  settings.playSettingsSound = pickBool("playSettingsSound", "play_settings_sound", true)
-  settings.applyStyleInChat = (pickBool("applyStyleInChat", "apply_style_in_chat", false) == true)
-  settings.smartEmojiGuard = (pickBool("smartEmojiGuard", "smart_emoji_guard", true) ~= false)
-  settings.autoCheckUpdates = (pickBool("autoCheckUpdates", "auto_check_updates", true) ~= false)
 
-  if type(decoded.dictation_history) == "table" and type(saveDictationHistoryList) == "function" then
-    pcall(saveDictationHistoryList, decoded.dictation_history)
+  if sel.ai ~= false then
+    settings.selectedModel = normalizeDefaultAIModel(decoded.selectedModel or decoded.selected_model or DEFAULT_PROVIDER_NAME)
+    settings.selectedMode = normalizeTextStyle(decoded.selectedMode or decoded.selected_mode or "normal")
+    settings.customStylePrompt = decoded.customStylePrompt or decoded.custom_style_prompt or ""
+    settings.recentTextStyles = decoded.recentTextStyles or decoded.recent_text_styles or ""
+    settings.customStylesJson = decoded.customStylesJson or decoded.custom_styles_json or ""
+    settings.customAiPersona = decoded.customAiPersona or decoded.custom_ai_persona or ""
+    settings.privacyShield = (pickBool("privacyShield", "privacy_shield", false) == true)
+    settings.shortReplyVerbatim = (pickBool("shortReplyVerbatim", "short_reply_verbatim", false) == true)
+    settings.multilingualPreserve = (pickBool("multilingualPreserve", "multilingual_preserve", false) == true)
+    settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
+    settings.useAIMode = pickBool("useAIMode", "use_ai_mode", true)
+    settings.addEmoji = pickBool("addEmoji", "add_emoji", true)
+    settings.selectiveEmojiMode = pickBool("selectiveEmojiMode", "selective_emoji_mode", false)
+    settings.provideContextForAI = pickBool("provideContextForAI", "provide_context_for_ai", false)
+    settings.applyStyleInChat = (pickBool("applyStyleInChat", "apply_style_in_chat", false) == true)
+    settings.smartEmojiGuard = (pickBool("smartEmojiGuard", "smart_emoji_guard", true) ~= false)
   end
-  if type(decoded.chat_history) == "table" and type(decoded.chat_history.messages) == "table" and type(saveChatHistoryToDisk) == "function" then
-    pcall(saveChatHistoryToDisk, decoded.chat_history.messages, decoded.chat_history.lastReply or "", decoded.chat_history.lastUserPrompt or "")
-    if chatHistory ~= nil then chatHistory = decoded.chat_history.messages end
-    if lastChatReply ~= nil then lastChatReply = decoded.chat_history.lastReply or "" end
-    if lastChatUserPrompt ~= nil then lastChatUserPrompt = decoded.chat_history.lastUserPrompt or "" end
+
+  if sel.presets ~= false then
+    settings.savedProfilesJson = decoded.savedProfilesJson or decoded.saved_profiles_json or ""
   end
-  if decoded.word_dictionary then
+
+  if sel.appRules ~= false then
+    settings.appStyleRulesJson = decoded.appStyleRulesJson or decoded.app_style_rules_json or ""
+    settings.enableAppStyleRules = (pickBool("enableAppStyleRules", "enable_app_style_rules", false) == true)
+  end
+
+  if sel.snippets ~= false then
+    settings.voiceSnippetsJson = decoded.voiceSnippetsJson or decoded.voice_snippets_json or ""
+  end
+
+  if sel.stats ~= false then
+    settings.dictationStatsJson = decoded.dictationStatsJson or decoded.dictation_stats_json or ""
+  end
+
+  if sel.apiKeys ~= false then
+    settings.customBaseUrl = decoded.customBaseUrl or decoded.custom_base_url or ""
+    if decoded._api_keys_omitted ~= true then
+      settings.customApiKey = decoded.customApiKey or decoded.custom_api_key or decoded.customGeminiAPI or decoded.custom_gemini_api or ""
+      settings.customFallbackApiKey = decoded.customFallbackApiKey or decoded.custom_fallback_api_key or ""
+    end
+    settings.customModel = decoded.customModel or decoded.custom_model or "gpt-4o-mini"
+    settings.customFallbackBaseUrl = decoded.customFallbackBaseUrl or decoded.custom_fallback_base_url or ""
+    settings.customFallbackModel = decoded.customFallbackModel or decoded.custom_fallback_model or "gpt-4o-mini"
+    settings.fallbackToDefaultAI = (pickBool("fallbackToDefaultAI", "fallback_to_default_ai", true) ~= false)
+    settings.useCustomAPI = pickBool("useCustomAPI", "use_custom_api", false)
+  end
+
+  if sel.history ~= false then
+    if type(decoded.dictation_history) == "table" and type(saveDictationHistoryList) == "function" then
+      pcall(saveDictationHistoryList, decoded.dictation_history)
+    end
+    if type(decoded.chat_history) == "table" and type(decoded.chat_history.messages) == "table" and type(saveChatHistoryToDisk) == "function" then
+      pcall(saveChatHistoryToDisk, decoded.chat_history.messages, decoded.chat_history.lastReply or "", decoded.chat_history.lastUserPrompt or "")
+      if chatHistory ~= nil then chatHistory = decoded.chat_history.messages end
+      if lastChatReply ~= nil then lastChatReply = decoded.chat_history.lastReply or "" end
+      if lastChatUserPrompt ~= nil then lastChatUserPrompt = decoded.chat_history.lastUserPrompt or "" end
+    end
+  end
+
+  if sel.dictionary ~= false and decoded.word_dictionary then
     wordDict = decoded.word_dictionary
     saveWordDictionary()
   end
@@ -5231,25 +5583,129 @@ function restoreSettings()
   save("include_api_keys_in_backup", settings.includeApiKeysInBackup)
   save("play_settings_sound", settings.playSettingsSound)
   save("auto_copy_when_textbox_unavailable", settings.autoCopyWhenTextBoxUnavailable)
-  if decoded.new_line_option then
-    save("new_line_option", decoded.new_line_option)
-  end
-  if decoded.custom_action_menu_json ~= nil then
-    save("custom_action_menu_json", tostring(decoded.custom_action_menu_json))
-  elseif decoded.customActionMenuJson ~= nil then
-    save("custom_action_menu_json", tostring(decoded.customActionMenuJson))
-  end
-  if decoded.recent_languages then
-    save("recent_languages", decoded.recent_languages)
-    recentLanguages = {}
-    for lang in decoded.recent_languages:gmatch("[^,]+") do
-      table.insert(recentLanguages, lang)
-    end
-  end
   reloadAllSettingsFromPreferences()
   loadTranslationStrings()
-reloadTranslationStrings = loadTranslationStrings
+  reloadTranslationStrings = loadTranslationStrings
   return true, t("Settings restored successfully")
+end
+
+function showRestorePreviewDialog()
+  local decoded, errMsg = loadBackupFileDecoded()
+  if not decoded then
+    service.speak(errMsg or t("Backup file not found"))
+    return
+  end
+  if restorePreviewDlg then
+    pcall(function() restorePreviewDlg.dismiss() end)
+    restorePreviewDlg = nil
+  end
+  local counts = getBackupSummaryCounts(decoded)
+  local summaryLines = {
+    t("Word Dictionary") .. ": " .. tostring(counts.dictionary),
+    t("Voice Snippets") .. ": " .. tostring(counts.snippets),
+    t("Custom Styles") .. ": " .. tostring(counts.styles),
+    t("Quick Presets") .. ": " .. tostring(counts.presets),
+    t("App Auto Style Rules") .. ": " .. tostring(counts.appRules),
+    t("Dictation History & Undo") .. ": " .. tostring(counts.dictationHistory) .. " | " .. t("Chat with AI") .. ": " .. tostring(counts.chatMessages),
+  }
+  local function makeCheck(idName, labelStr, isChecked, isEnabled)
+    return {
+      CheckBox,
+      id = idName,
+      text = labelStr,
+      contentDescription = labelStr,
+      checked = isChecked,
+      enabled = (isEnabled ~= false),
+      textColor = "#F8FAFC",
+      backgroundColor = "#1E293B",
+      padding = "10dp",
+      textSize = 13,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+    }
+  end
+  local layout = {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    {
+      LinearLayout,
+      orientation = LinearLayout.VERTICAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      padding = "16dp",
+      {
+        TextView,
+        text = t("Choose which items to restore from Quick AI Dictation Backup.json:"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#38BDF8",
+        textSize = 13,
+        paddingBottom = "8dp",
+      },
+      {
+        TextView,
+        id = "restore_summary_text",
+        text = table.concat(summaryLines, "\n"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        textColor = "#E2E8F0",
+        backgroundColor = "#1E293B",
+        padding = "10dp",
+        textSize = 12,
+      },
+      makeCheck("rst_chk_general", t("General Settings") .. " & " .. t("Language Settings"), true, true),
+      makeCheck("rst_chk_ai", t("AI & Model Settings") .. " (" .. tostring(counts.styles) .. ")", true, true),
+      makeCheck("rst_chk_presets", t("Quick Presets") .. " (" .. tostring(counts.presets) .. ")", counts.presets > 0, true),
+      makeCheck("rst_chk_rules", t("App Auto Style Rules") .. " (" .. tostring(counts.appRules) .. ")", counts.appRules > 0, true),
+      makeCheck("rst_chk_dict", t("Word Dictionary") .. " (" .. tostring(counts.dictionary) .. ")", counts.dictionary > 0, true),
+      makeCheck("rst_chk_snippets", t("Voice Snippets") .. " (" .. tostring(counts.snippets) .. ")", counts.snippets > 0, true),
+      makeCheck("rst_chk_stats", t("Dictation Statistics"), counts.hasStats, counts.hasStats),
+      makeCheck("rst_chk_keys", t("Custom API Configuration"), counts.hasApiKeys, true),
+      makeCheck("rst_chk_history", t("Dictation & Chat History") .. " (" .. tostring(counts.dictationHistory + counts.chatMessages) .. ")", (counts.dictationHistory + counts.chatMessages) > 0, (counts.dictationHistory + counts.chatMessages) > 0),
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        layout_marginTop = "12dp",
+        btn(t("Restore Selected"), "#16A34A", function()
+          vibrate()
+          local function checkedOf(cb)
+            local ok, res = pcall(function() return cb and cb.isChecked() == true end)
+            return ok and res == true
+          end
+          local sel = {
+            general = checkedOf(rst_chk_general),
+            ai = checkedOf(rst_chk_ai),
+            presets = checkedOf(rst_chk_presets),
+            appRules = checkedOf(rst_chk_rules),
+            dictionary = checkedOf(rst_chk_dict),
+            snippets = checkedOf(rst_chk_snippets),
+            stats = checkedOf(rst_chk_stats),
+            apiKeys = checkedOf(rst_chk_keys),
+            history = checkedOf(rst_chk_history),
+          }
+          local ok, msg = restoreSettings(decoded, sel)
+          if ok then
+            service.speak(t("Settings restored successfully"))
+            if restorePreviewDlg then pcall(function() restorePreviewDlg.dismiss() end); restorePreviewDlg = nil end
+            if backupDlg then pcall(function() backupDlg.dismiss() end) end
+            if subSettingsDlg then pcall(function() subSettingsDlg.dismiss() end) end
+            if settingsMainDlg then pcall(function() settingsMainDlg.dismiss() end) end
+          else
+            service.speak(msg or t("Backup file not found"))
+          end
+        end, 1),
+        btn(t("Back"), "#475569", function()
+          vibrate()
+          if restorePreviewDlg then pcall(function() restorePreviewDlg.dismiss() end); restorePreviewDlg = nil end
+        end, 1),
+      },
+    },
+  }
+  restorePreviewDlg = dlgCreate(t("Restore Preview"), layout)
 end
 
 function reloadAllSettingsFromPreferences()
@@ -5431,15 +5887,7 @@ function showBackupRestoreDialog()
       btn(t("Restore"), "#2196F3", function()
         vibrate()
         service.speak(t("Checking for backup..."))
-        local ok, msg = restoreSettings()
-        if ok then
-          service.speak(t("Settings restored successfully"))
-          backupDlg.dismiss()
-          if subSettingsDlg then subSettingsDlg.dismiss() end
-          if settingsMainDlg then settingsMainDlg.dismiss() end
-        else
-          service.speak(msg or t("Backup file not found"))
-        end
+        showRestorePreviewDialog()
       end, 1),
     },
     btn(t("Share Backup"), "#0284C7", function()
@@ -6332,7 +6780,7 @@ function dismissOpenDialogs()
     backupDlg, addWordDlg, wordDictDlg, wordActionDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
     insertModeDlg, previewDlg,
     snippetsDlg, snippetAddDlg, snippetActionDlg, snippetClearDlg, personaDlg, statsDlg, presetQuickDlg,
-    welcomeDlg, helpMainDlg, helpCategoryDlg, helpTopicDlg,
+    welcomeDlg, helpMainDlg, helpCategoryDlg, helpTopicDlg, aiHealthDlg, restorePreviewDlg,
   }
   for _, d in ipairs(dialogs) do
     pcall(function() if d then d.dismiss() end end)

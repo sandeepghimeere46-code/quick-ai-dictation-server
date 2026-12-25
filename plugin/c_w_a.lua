@@ -22,6 +22,7 @@ end
 function btn(label, bgColor, onClick2, weight)
   local tbl = {}
   tbl.text = label
+  tbl.contentDescription = label
   tbl.layout_width = weight and "0dp" or "fill"
   tbl.layout_height = "wrap_content"
   tbl.layout_weight = weight
@@ -296,12 +297,29 @@ function showChatDialog()
     runQuickPrompt("Translate this into " .. tgt .. ":", "Translate to " .. tgt .. ": ")
   end, 1)
 
+  local quickPromptRow2 = {
+    orientation = LinearLayout.HORIZONTAL,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+  }
+  quickPromptRow2[1] = LinearLayout
+  quickPromptRow2[2] = btn(t("Fix Grammar"), "#4338CA", function()
+    runQuickPrompt("Proofread and fix grammar, spelling, and punctuation only (preserve original meaning and tone):", "Fix Grammar: ")
+  end, 1)
+  quickPromptRow2[3] = btn(t("Reply Politely"), "#0D9488", function()
+    runQuickPrompt("Write a warm, polite, and clear reply to this message:", "Reply Politely: ")
+  end, 1)
+  quickPromptRow2[4] = btn(t("Turn into Email"), "#7C3AED", function()
+    runQuickPrompt("Rewrite this clearly as a well-structured, ready-to-send email:", "Turn into Email: ")
+  end, 1)
+
   local v9 = {
     EditText,
     id = "message_input",
     layout_width = "fill",
     layout_height = "wrap_content",
     hint = t("Enter message..."),
+    contentDescription = t("Enter message..."),
     backgroundColor = "#FFFFFF",
     textColor = "#000000",
     padding = "10dp",
@@ -386,8 +404,9 @@ function showChatDialog()
   tbl2[5] = actionRow1
   tbl2[6] = actionRow2
   tbl2[7] = quickPromptRow
-  tbl2[8] = v9
-  tbl2[9] = v10
+  tbl2[8] = quickPromptRow2
+  tbl2[9] = v9
+  tbl2[10] = v10
   tbl[1] = ScrollView
   tbl[2] = tbl2
 
@@ -512,7 +531,14 @@ function showChatDialog()
     end
   end
 
-  chatDlg = dlgCreate(t("Chat with AI"), tbl)
+  chatDlg = dlgCreate(t("Chat with AI"), tbl, function()
+    chatRequestSeq = chatRequestSeq + 1
+    isChatGenerating = false
+    if chatDlg then
+      pcall(function() chatDlg.dismiss() end)
+      chatDlg = nil
+    end
+  end)
   pcall(function()
     if chatDlg and chatDlg.setOnDismissListener then
       chatDlg.setOnDismissListener({

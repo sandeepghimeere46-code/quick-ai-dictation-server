@@ -516,6 +516,7 @@ function showHelpCenterDialog()
           EditText,
           id = "help_search_input",
           hint = t("Search help topics or options..."),
+          contentDescription = t("Search help topics or options..."),
           layout_width = "0dp",
           layout_height = "wrap_content",
           layout_weight = 1,
@@ -713,6 +714,7 @@ function showWelcomeDialog(fromFirstLaunch)
       {
         Spinner,
         id = "welcome_ui_lang_spinner",
+        contentDescription = t("Select user interface language"),
         layout_width = "fill",
         layout_height = "wrap_content",
         backgroundColor = "#FFFFFF",
@@ -797,7 +799,12 @@ function showWelcomeDialog(fromFirstLaunch)
         end, 1),
       },
     },
-  })
+  }, function()
+    vibrate()
+    stopHelpTTS()
+    markWelcomeCompleted()
+    if welcomeDlg then pcall(function() welcomeDlg.dismiss() end); welcomeDlg = nil end
+  end)
 
   pcall(function()
     if welcomeDlg and welcomeDlg.setOnDismissListener then

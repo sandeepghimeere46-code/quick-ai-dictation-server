@@ -1,8 +1,8 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.6",
+  "version": "2.7",
+  "version_code": 18,
   "updated_at": "2026-12-25",
-  "message": "Welcome to Quick AI Dictation v2.6! This update introduces a First-Time Welcome Screen and a complete A-to-Z Help & Guide covering all 46 features with voice readback, live search, and 1-tap Open Setting jumps across 17 languages.",
-  "title": "Quick AI Dictation v2.6 Released",
-  "version_code": 17
+  "title": "Quick AI Dictation v2.7 Released",
+  "message": "Quick AI Dictation v2.7 is live! New: Hardware Back key support, screen-reader accessibility labels, multilingual voice edit commands (Nepali/Hindi/Arabic/Spanish & more), Selective Restore Preview, per-endpoint AI Connection Status diagnostics, and new Chat with AI quick prompt chips."
 }
