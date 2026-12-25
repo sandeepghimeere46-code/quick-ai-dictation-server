@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.1",
-  "updated_at": "2026-12-24T15:38:26Z",
-  "message": "Quick AI Dictation v2.1 is now available!\n\nWhat's New:\n1. Insert into Field (Clear & Insert / Insert Without Clearing): configure separately for Voice Typing & Text Enhancement, or apply to both.\n2. Show Preview (Transcription Preview): review and edit recognized text with live Words & Characters count, plus INSERT TEXT, REDICTATE, and CANCEL.\n3. Quick Customize Action Menu: moved right beneath the Action Menu ON/OFF toggle in General Settings and appears automatically when turned ON.\n4. Updated all 17 languages cleanly (442 synced translation keys).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal) | Telegram: @t3b91"
+  "version": "2.2",
+  "updated_at": "2026-12-25T05:56:56Z",
+  "message": "Quick AI Dictation v2.2 is now available!\n\nWhat's New:\n1. Redesigned Developer & Contact screen with live Version display and universal tagline: 'Speak Naturally. Write Effortlessly. Anytime, Anywhere.'\n2. Added YouTube Channel, GitHub, Instagram, and Facebook buttons in balanced 2-column sections alongside Telegram, WhatsApp, and Email.\n3. Clean accessible UI labels (no raw links, usernames, phone numbers, or emails shown on screen) plus error alert fallback if an app is unavailable.\n4. Updated all 17 translations cleanly (461 synced keys).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal)"
 }
