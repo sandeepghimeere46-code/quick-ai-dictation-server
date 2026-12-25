@@ -443,8 +443,10 @@ function showChatDialog()
       end
 
       local personaRule = (type(getGlobalAIPersonaInstruction) == "function" and getGlobalAIPersonaInstruction()) or ""
+      local multilingualRule = (type(getMultilingualPreserveInstruction) == "function" and getMultilingualPreserveInstruction(false)) or ""
       local promptWithRule = styleHint
         .. personaRule
+        .. multilingualRule
         .. "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n"
         .. historyBlock
         .. "User: " .. userMsg .. "\nAssistant:"

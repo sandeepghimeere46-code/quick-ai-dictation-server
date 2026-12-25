@@ -78,6 +78,8 @@ function loadAppStyleRules()
         appName = trim(item.appName or "") ~= "" and trim(item.appName) or trim(item.packageName),
         styleId = normalizeTextStyle(item.styleId or "normal"),
         translateMode = normalizeTranslateMode(item.translateMode or "keep"),
+        presetName = trim(tostring(item.presetName or "")),
+        targetLangOverride = trim(tostring(item.targetLangOverride or "")),
       })
     end
   end
@@ -110,10 +112,38 @@ local function findMatchingAppRule(pkgName)
   return nil
 end
 
+function resolveEffectiveAppRule(pkgName)
+  return findMatchingAppRule(pkgName)
+end
+
+function resolveEffectiveAppPreset(pkgName)
+  local rule = findMatchingAppRule(pkgName)
+  if not rule or trim(tostring(rule.presetName or "")) == "" then
+    return nil
+  end
+  if type(loadWorkflowPresets) ~= "function" then
+    return nil
+  end
+  local want = trim(tostring(rule.presetName)):lower()
+  for _, p in ipairs(loadWorkflowPresets()) do
+    if trim(tostring(p.name or "")):lower() == want then
+      return p
+    end
+  end
+  return nil
+end
+
 function resolveEffectiveTextStyle(pkgName)
   local baseStyle = normalizeTextStyle(settings.selectedMode)
   local rule = findMatchingAppRule(pkgName)
   if rule then
+    if rule.styleId and rule.styleId ~= "" and rule.styleId ~= "normal" then
+      return normalizeTextStyle(rule.styleId)
+    end
+    local preset = resolveEffectiveAppPreset(pkgName)
+    if preset and preset.selectedMode then
+      return normalizeTextStyle(preset.selectedMode)
+    end
     return normalizeTextStyle(rule.styleId)
   end
   return baseStyle
@@ -125,8 +155,26 @@ function resolveEffectiveTranslateEnabled(pkgName, baseTranslate)
     local tm = normalizeTranslateMode(rule.translateMode)
     if tm == "on" then return true end
     if tm == "off" then return false end
+    local preset = resolveEffectiveAppPreset(pkgName)
+    if preset and preset.translateText ~= nil then
+      return preset.translateText == true
+    end
   end
   return baseTranslate == true
+end
+
+function resolveEffectiveTargetLanguage(pkgName, baseTargetLang)
+  local rule = findMatchingAppRule(pkgName)
+  if rule then
+    if trim(tostring(rule.targetLangOverride or "")) ~= "" then
+      return trim(tostring(rule.targetLangOverride))
+    end
+    local preset = resolveEffectiveAppPreset(pkgName)
+    if preset and trim(tostring(preset.selectedTargetLanguage or "")) ~= "" then
+      return trim(tostring(preset.selectedTargetLanguage))
+    end
+  end
+  return baseTargetLang
 end
 
 function showAppStyleRulesDialog()
@@ -138,11 +186,25 @@ function showAppStyleRulesDialog()
   local rules = loadAppStyleRules()
   local pendingStyleId = normalizeTextStyle(settings.selectedMode)
   local pendingTranslateMode = "keep"
+  local pendingPresetName = ""
+  local pendingTargetLang = ""
+
+  local savedPresets = (type(loadWorkflowPresets) == "function" and loadWorkflowPresets()) or {}
+  local presetLabels = { t("Preset Link: None") }
+  for _, p in ipairs(savedPresets) do
+    table.insert(presetLabels, tostring(p.name))
+  end
 
   local rows = {}
   for idx, rule in ipairs(rules) do
     local styleLbl = getTextStyleDisplayLabel(rule.styleId)
     local rowTxt = idx .. ". " .. tostring(rule.appName) .. " (" .. tostring(rule.packageName) .. ") -> " .. styleLbl
+    if rule.presetName and rule.presetName ~= "" then
+      rowTxt = rowTxt .. " [" .. tostring(rule.presetName) .. "]"
+    end
+    if rule.targetLangOverride and rule.targetLangOverride ~= "" then
+      rowTxt = rowTxt .. " [" .. tostring(rule.targetLangOverride) .. "]"
+    end
     if rule.translateMode == "on" then
       rowTxt = rowTxt .. " [" .. t("Translate") .. ": " .. t("Yes") .. "]"
     elseif rule.translateMode == "off" then
@@ -234,6 +296,35 @@ function showAppStyleRulesDialog()
         backgroundColor = "#FFFFFF",
       },
       {
+        Spinner,
+        id = "app_rule_preset_spinner",
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#FFFFFF",
+      },
+      {
+        Button,
+        id = "app_rule_target_lang_btn",
+        text = t("Target Language Override") .. ": " .. t("Default"),
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        backgroundColor = "#334155",
+        textColor = "#FFFFFF",
+        padding = "10dp",
+        allCaps = false,
+        onClick = function()
+          vibrate()
+          showLangDialog(t("Target Language Override"), (pendingTargetLang ~= "" and pendingTargetLang or settings.selectedTargetLanguage), function(pickedLang)
+            pendingTargetLang = pickedLang
+            pcall(function()
+              if app_rule_target_lang_btn then
+                app_rule_target_lang_btn.setText(t("Target Language Override") .. ": " .. tostring(pickedLang))
+              end
+            end)
+          end)
+        end,
+      },
+      {
         LinearLayout,
         orientation = LinearLayout.HORIZONTAL,
         layout_width = "fill",
@@ -290,7 +381,7 @@ function showAppStyleRulesDialog()
         if lbl == "" then
           lbl = pkg
         end
-        local updated = { { appName = lbl, packageName = pkg, styleId = pendingStyleId, translateMode = pendingTranslateMode } }
+        local updated = { { appName = lbl, packageName = pkg, styleId = pendingStyleId, translateMode = pendingTranslateMode, presetName = pendingPresetName, targetLangOverride = pendingTargetLang } }
         for _, item in ipairs(rules) do
           if tostring(item.packageName):lower() ~= pkg:lower() then
             table.insert(updated, item)
@@ -360,6 +451,19 @@ function showAppStyleRulesDialog()
         end,
       })
     end
+    if app_rule_preset_spinner then
+      app_rule_preset_spinner.setAdapter(ArrayAdapter(service, android.R.layout.simple_spinner_item, presetLabels))
+      app_rule_preset_spinner.setSelection(0)
+      app_rule_preset_spinner.setOnItemSelectedListener({
+        onItemSelected = function(_, _, pos, _)
+          if pos >= 1 and savedPresets[pos] then
+            pendingPresetName = tostring(savedPresets[pos].name or "")
+          else
+            pendingPresetName = ""
+          end
+        end,
+      })
+    end
   end)
 
   pcall(function()
@@ -384,7 +488,7 @@ function showAppStyleRulesDialog()
               padding = "16dp",
               {
                 TextView,
-                text = picked.packageName .. "\n" .. t("Style") .. ": " .. getTextStyleDisplayLabel(picked.styleId) .. "\n" .. t("Per-App Auto Translation") .. ": " .. getTranslateModeLabel(picked.translateMode),
+                text = picked.packageName .. "\n" .. t("Style") .. ": " .. getTextStyleDisplayLabel(picked.styleId) .. "\n" .. t("Per-App Auto Translation") .. ": " .. getTranslateModeLabel(picked.translateMode) .. "\n" .. t("Quick Presets") .. ": " .. ((picked.presetName and picked.presetName ~= "" and picked.presetName) or t("None")) .. "\n" .. t("Target Language Override") .. ": " .. ((picked.targetLangOverride and picked.targetLangOverride ~= "" and picked.targetLangOverride) or t("Default")),
                 layout_width = "fill",
                 layout_height = "wrap_content",
                 textColor = "#F8FAFC",
@@ -492,6 +596,14 @@ function showAppStyleRulesDialog()
                 saveAppStyleRules(rules)
                 if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
                 service.speak(getTranslateModeLabel(picked.translateMode))
+                showAppStyleRulesDialog()
+              end),
+              btn(t("Clear Language Override"), "#475569", function()
+                vibrate()
+                picked.targetLangOverride = ""
+                saveAppStyleRules(rules)
+                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
+                service.speak(t("App style rule saved"))
                 showAppStyleRulesDialog()
               end),
               btn(t("Delete"), "#DC2626", function()

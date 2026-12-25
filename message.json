@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.4",
+  "version": "2.5",
   "updated_at": "2026-12-25",
-  "message": "Quick AI Dictation v2.4 is live! Highlights: Offline Voice Snippets, Spoken Undo Commands ('scratch that' / 'delete last word'), Global AI Persona Rule, Direct Clipboard Enhance & Translate, 1-Tap Action Menu Language Swap & Quick Preset Switcher, In-Preview Shorten/Translate/Speak, and Local Dictation Statistics Dashboard."
+  "message": "Quick AI Dictation v2.5 is now live! New: Privacy Shield masking, Spoken AI Instruction, Proofread Text Box, Contextual Smart Reply, Preview Style/Undo/Copy, SHA-256 update verification, Short-Reply Verbatim mode, Multilingual preservation, Today+All-Time stats export, and preset-linked App Rules."
 }

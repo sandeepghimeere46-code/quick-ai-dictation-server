@@ -239,6 +239,10 @@ settings = {
   customAiPersona = prefs.getString("custom_ai_persona", ""),
   voiceSnippetsJson = prefs.getString("voice_snippets_json", ""),
   dictationStatsJson = prefs.getString("dictation_stats_json", ""),
+  includeHistoryInBackup = prefs.getBoolean("include_history_in_backup", false),
+  privacyShield = prefs.getBoolean("privacy_shield", false),
+  shortReplyVerbatim = prefs.getBoolean("short_reply_verbatim", false),
+  multilingualPreserve = prefs.getBoolean("multilingual_preserve", false),
 }
 
 local oc = settings.openingConfiguration
@@ -1172,7 +1176,7 @@ local function commitDeliveredText(targetNode, finalText, rawOriginal, styleId, 
     pcall(recordDictationHistory, rawOriginal, finalText, styleId, didTranslate)
   end
   if type(recordDictationStats) == "function" then
-    pcall(recordDictationStats, finalText, usedAI == true, styleId)
+    pcall(recordDictationStats, finalText, usedAI == true, styleId, opts.clipboardOnly and "clipboard" or "voice")
   end
   if opts.clipboardOnly then
     pcall(function() service.copy(finalText) end)
@@ -1204,8 +1208,20 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
   local usedAI = (meta.usedAI == true)
   local isPreviewClosed = false
   local transformSeq = 0
+  local transformUndoStack = {}
 
-  local function runInPreviewTransform(transformType)
+  local function updatePreviewWidgets(newText)
+    pcall(function()
+      if preview_edit_input and preview_edit_input.setText then
+        preview_edit_input.setText(newText)
+      end
+      if preview_stats_text and preview_stats_text.setText then
+        preview_stats_text.setText(formatPreviewStatsLine(newText))
+      end
+    end)
+  end
+
+  local function runInPreviewTransform(transformType, styleOverrideId)
     local curTxt = trim((preview_edit_input and tostring(preview_edit_input.getText() or "")) or previewText)
     if curTxt == "" then
       service.speak(t("Error! No text to enhance."))
@@ -1215,8 +1231,14 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
       service.speak(t("Speech error: Network error"))
       return
     end
+    table.insert(transformUndoStack, curTxt)
     transformSeq = transformSeq + 1
     local mySeq = transformSeq
+    local maskMap = nil
+    local textForAI = curTxt
+    if settings.privacyShield and type(maskSensitiveText) == "function" then
+      textForAI, maskMap = maskSensitiveText(curTxt)
+    end
     local personaRule = (type(getGlobalAIPersonaInstruction) == "function" and getGlobalAIPersonaInstruction()) or ""
     local noMd = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
     local promptText
@@ -1226,7 +1248,18 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         .. "Rewrite the following text to be significantly shorter and more concise while preserving key meaning in the same language.\n"
         .. noMd
         .. "Output ONLY the shortened text without introductions or commentary.\n\nText:\n"
-        .. curTxt
+        .. textForAI
+    elseif transformType == "style" then
+      local sId = normalizeTextStyle(styleOverrideId or "normal")
+      local styleInstr = getTextStyleInstruction(sId)
+      local multiRule = (type(getMultilingualPreserveInstruction) == "function" and getMultilingualPreserveInstruction(false)) or ""
+      service.speak(t("Enhancing text..."))
+      promptText = personaRule
+        .. styleInstr
+        .. multiRule
+        .. noMd
+        .. "Rewrite the following text in the requested style while keeping its core meaning and language. Output ONLY the final text without introductions.\n\nText:\n"
+        .. textForAI
     else
       local tgtLang = settings.selectedTargetLanguage or "English (United States)"
       service.speak(t("Translating text..."))
@@ -1234,25 +1267,23 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         .. "Translate and refine the following text naturally into " .. tgtLang .. ".\n"
         .. noMd
         .. "Output ONLY the final translated text without introductions or commentary.\n\nText:\n"
-        .. curTxt
+        .. textForAI
     end
     requestUnifiedAI(promptText, function(replyText)
       if isPreviewClosed or mySeq ~= transformSeq then return end
       local cleaned = fixPunct(filterAIResponse(replyText) or "")
+      if maskMap and type(unmaskSensitiveText) == "function" then
+        cleaned = unmaskSensitiveText(cleaned, maskMap)
+      end
       if trim(cleaned) ~= "" then
         previewText = cleaned
         usedAI = true
         if transformType == "translate" then
           didTranslate = true
+        elseif transformType == "style" and styleOverrideId then
+          styleUsed = normalizeTextStyle(styleOverrideId)
         end
-        pcall(function()
-          if preview_edit_input and preview_edit_input.setText then
-            preview_edit_input.setText(cleaned)
-          end
-          if preview_stats_text and preview_stats_text.setText then
-            preview_stats_text.setText(formatPreviewStatsLine(cleaned))
-          end
-        end)
+        updatePreviewWidgets(cleaned)
         service.speak(cleaned)
       end
     end, function(code, errMsg)
@@ -1318,7 +1349,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         orientation = LinearLayout.HORIZONTAL,
         layout_width = "fill",
         layout_height = "wrap_content",
-        paddingBottom = "10dp",
+        paddingBottom = "6dp",
         btn(t("Shorten"), "#7C3AED", function()
           vibrate()
           runInPreviewTransform("shorten")
@@ -1327,6 +1358,23 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
           vibrate()
           runInPreviewTransform("translate")
         end, 1),
+        btn(t("Style"), "#2563EB", function()
+          vibrate()
+          local prevGlobalStyle = settings.selectedMode
+          showTextStyleDialog(function()
+            local pickedStyle = settings.selectedMode
+            settings.selectedMode = prevGlobalStyle
+            save("selected_mode", prevGlobalStyle)
+            runInPreviewTransform("style", pickedStyle)
+          end)
+        end, 1),
+      },
+      {
+        LinearLayout,
+        orientation = LinearLayout.HORIZONTAL,
+        layout_width = "fill",
+        layout_height = "wrap_content",
+        paddingBottom = "10dp",
         btn(t("Speak"), "#D97706", function()
           vibrate()
           local curTxt = trim((preview_edit_input and tostring(preview_edit_input.getText() or "")) or previewText)
@@ -1335,6 +1383,35 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
             return
           end
           toggleConfiguredTTSSpeak(curTxt)
+        end, 1),
+        btn(t("Undo Transform"), "#64748B", function()
+          vibrate()
+          local prevDraft = table.remove(transformUndoStack)
+          if prevDraft then
+            previewText = prevDraft
+            updatePreviewWidgets(prevDraft)
+            service.speak(t("Reverted"))
+          else
+            service.speak(t("Nothing to undo"))
+          end
+        end, 1),
+        btn(t("Copy"), "#0284C7", function()
+          vibrate()
+          local edited = (preview_edit_input and tostring(preview_edit_input.getText() or "")) or previewText
+          if trim(edited) == "" then
+            service.speak(t("Error! No text to enhance."))
+            return
+          end
+          isPreviewClosed = true
+          transformSeq = transformSeq + 1
+          if previewDlg then
+            pcall(function() previewDlg.dismiss() end)
+            previewDlg = nil
+          end
+          local copyMeta = {}
+          for k, v in pairs(meta) do copyMeta[k] = v end
+          copyMeta.clipboardOnly = true
+          commitDeliveredText(targetNode, edited, rawForHist, styleUsed, didTranslate, clearFirst, copyMeta, true, usedAI)
         end, 1),
       },
       {
@@ -1580,7 +1657,12 @@ function applySpokenCommands(text)
     end
   end
 
+  local hadEditCommand = false
   local editPatterns = {
+    { pat = "clear all", mode = "clear_all" },
+    { pat = "start over", mode = "clear_all" },
+    { pat = "erase everything", mode = "clear_all" },
+    { pat = "undo last line", mode = "line" },
     { pat = "scratch that", mode = "clause" },
     { pat = "cancel that", mode = "clause" },
     { pat = "delete last word", mode = "word" },
@@ -1609,10 +1691,20 @@ function applySpokenCommands(text)
     if not bestS then
       break
     end
+    hadEditCommand = true
     local leftRaw = out:sub(1, bestS - 1):gsub("[ \t]+$", "")
     local rightRaw = out:sub(bestE + 1):gsub("^[ \t]+", "")
     local leftKept = ""
-    if bestMode == "clause" then
+    if bestMode == "clear_all" then
+      leftKept = ""
+    elseif bestMode == "line" then
+      local prevNl = leftRaw:match("^.*()\n")
+      if prevNl then
+        leftKept = leftRaw:sub(1, prevNl - 1):gsub("[ \t]+$", "")
+      else
+        leftKept = ""
+      end
+    elseif bestMode == "clause" then
       local leftForClause = leftRaw:gsub("[ \t]*[%.!%?]+$", "")
       local lastBoundary = leftForClause:match("^.*()[%.!%?\n]")
       if lastBoundary then
@@ -1634,7 +1726,14 @@ function applySpokenCommands(text)
     end
   end
 
-  return trim(out)
+  out = trim(out)
+  if hadEditCommand and out ~= "" then
+    out = out:gsub("^%l", string.upper)
+    out = out:gsub("([%.!%?][ \t]+)(%l)", function(sep, ch)
+      return sep .. string.upper(ch)
+    end)
+  end
+  return out
 end
 
 function getGlobalAIPersonaInstruction()
@@ -1643,6 +1742,68 @@ function getGlobalAIPersonaInstruction()
     return ""
   end
   return "Follow this global user rule strictly: " .. rule .. "\n"
+end
+
+function getMultilingualPreserveInstruction(isTranslating)
+  if isTranslating or not (settings and settings.multilingualPreserve) then
+    return ""
+  end
+  return "Preserve any natural mixed-language or code-switched phrases cleanly without forcing them into a single language.\n"
+end
+
+function maskSensitiveText(text, tagSuffix)
+  local out = tostring(text or "")
+  if out == "" then
+    return out, {}
+  end
+  local sfx = tostring(tagSuffix or "")
+  local tokenMap = {}
+  local counters = { email = 0, phone = 0, num = 0, otp = 0 }
+  local function alloc(kind, original)
+    counters[kind] = (counters[kind] or 0) + 1
+    local tok = "QADMASK" .. sfx .. kind:upper() .. tostring(counters[kind]) .. "X"
+    tokenMap[tok] = original
+    return tok
+  end
+  out = out:gsub("[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+%.[A-Za-z0-9-.]+", function(m)
+    return alloc("email", m)
+  end)
+  out = out:gsub("%+[%d][%d%-%s%(%)]+%d", function(m)
+    local digits = m:gsub("%D", "")
+    if #digits >= 7 and #digits <= 16 then
+      return alloc("phone", m)
+    end
+    return m
+  end)
+  out = out:gsub("(%f[%a][Oo][Tt][Pp]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+    return prefix .. alloc("otp", code)
+  end)
+  out = out:gsub("(%f[%a][Cc][Oo][Dd][Ee]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+    return prefix .. alloc("otp", code)
+  end)
+  out = out:gsub("(%f[%a][Pp][Ii][Nn]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+    return prefix .. alloc("otp", code)
+  end)
+  out = out:gsub("%f[%d]%d[%d%s%-]+%d%f[%D]", function(m)
+    local digits = m:gsub("%D", "")
+    if #digits >= 10 and #digits <= 19 then
+      return alloc("num", m)
+    end
+    return m
+  end)
+  return out, tokenMap
+end
+
+function unmaskSensitiveText(text, tokenMap)
+  local out = tostring(text or "")
+  if out == "" or type(tokenMap) ~= "table" then
+    return out
+  end
+  for tok, orig in pairs(tokenMap) do
+    local escaped = tok:gsub("(%W)", "%%%1")
+    out = out:gsub(escaped, function() return orig end)
+  end
+  return out
 end
 
 function loadVoiceSnippets()
@@ -1721,11 +1882,17 @@ end
 
 function loadDictationStats()
   local raw = prefs.getString("dictation_stats_json", (settings and settings.dictationStatsJson) or "")
+  local todayStr = os.date("%Y-%m-%d")
   local base = {
     totalDictations = 0,
     totalWords = 0,
     totalCharacters = 0,
     aiEnhancements = 0,
+    voiceDictations = 0,
+    clipboardActions = 0,
+    todayDate = todayStr,
+    todayDictations = 0,
+    todayWords = 0,
     styleCounts = {},
   }
   if raw == "" then
@@ -1739,6 +1906,12 @@ function loadDictationStats()
   base.totalWords = math.max(0, tonumber(decoded.totalWords) or 0)
   base.totalCharacters = math.max(0, tonumber(decoded.totalCharacters) or 0)
   base.aiEnhancements = math.max(0, tonumber(decoded.aiEnhancements) or 0)
+  base.voiceDictations = math.max(0, tonumber(decoded.voiceDictations) or 0)
+  base.clipboardActions = math.max(0, tonumber(decoded.clipboardActions) or 0)
+  if tostring(decoded.todayDate or "") == todayStr then
+    base.todayDictations = math.max(0, tonumber(decoded.todayDictations) or 0)
+    base.todayWords = math.max(0, tonumber(decoded.todayWords) or 0)
+  end
   if type(decoded.styleCounts) == "table" then
     for k, v in pairs(decoded.styleCounts) do
       if type(k) == "string" and (tonumber(v) or 0) > 0 then
@@ -1757,18 +1930,26 @@ function saveDictationStats(st)
   end
 end
 
-function recordDictationStats(finalText, usedAI, styleId)
+function recordDictationStats(finalText, usedAI, styleId, sourceType)
   local txt = trim(tostring(finalText or ""))
   if txt == "" then
     return
   end
   local st = loadDictationStats()
   local words, chars = countPreviewWordsAndChars(txt)
+  st.todayDate = os.date("%Y-%m-%d")
+  st.todayDictations = (st.todayDictations or 0) + 1
+  st.todayWords = (st.todayWords or 0) + words
   st.totalDictations = (st.totalDictations or 0) + 1
   st.totalWords = (st.totalWords or 0) + words
   st.totalCharacters = (st.totalCharacters or 0) + chars
   if usedAI == true then
     st.aiEnhancements = (st.aiEnhancements or 0) + 1
+  end
+  if sourceType == "clipboard" then
+    st.clipboardActions = (st.clipboardActions or 0) + 1
+  else
+    st.voiceDictations = (st.voiceDictations or 0) + 1
   end
   local sKey = normalizeTextStyle(styleId or "normal")
   st.styleCounts[sKey] = (tonumber(st.styleCounts[sKey]) or 0) + 1
@@ -1831,11 +2012,20 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
     effectiveTranslate = false
   end
   local activeTargetLang = targetLang or (effectiveTranslate and settings.selectedTargetLanguage) or nil
+  if effectiveTranslate and not targetLang and type(resolveEffectiveTargetLanguage) == "function" then
+    activeTargetLang = resolveEffectiveTargetLanguage(detectedPkg, activeTargetLang)
+  end
   local resolvedClearFirst = resolveClearBeforeInsert(opts.isTextBoxEnhance == true, opts.clearFirst)
   local activeStyleId = (opts.styleOverride and normalizeTextStyle(opts.styleOverride))
     or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
     or normalizeTextStyle(settings.selectedMode)
   if wordCount == 1 and activeStyleId == "normal" and not effectiveTranslate then
+    local ed = opts.targetNode or getEditTextSafe()
+    opts.usedAI = false
+    finishAndDeliverText(ed, processed, rawOriginal, activeStyleId, false, resolvedClearFirst, opts, true)
+    return
+  end
+  if settings.shortReplyVerbatim and wordCount <= 4 and not effectiveTranslate and not opts.isTextBoxEnhance and not opts.clipboardOnly and activeStyleId == "normal" then
     local ed = opts.targetNode or getEditTextSafe()
     opts.usedAI = false
     finishAndDeliverText(ed, processed, rawOriginal, activeStyleId, false, resolvedClearFirst, opts, true)
@@ -1864,7 +2054,13 @@ if settings.useAIMode and isDeviceOffline() then
     local styleInstruction = getTextStyleInstruction(activeStyleId)
     local depthInstruction = (type(getRewriteDepthInstruction) == "function" and getRewriteDepthInstruction(settings.rewriteDepth)) or ""
     local personaInstruction = getGlobalAIPersonaInstruction()
+    local multilingualRule = getMultilingualPreserveInstruction(effectiveTranslate)
     local noMarkdownRule = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
+    local textForAI = processed
+    local maskMap = nil
+    if settings.privacyShield then
+      textForAI, maskMap = maskSensitiveText(processed)
+    end
     local finalPrompt
     local isTranslated = false
 
@@ -1879,21 +2075,26 @@ if settings.useAIMode and isDeviceOffline() then
         .. noMarkdownRule
         .. "Deliver the complete translation in " .. activeTargetLang .. ".\n"
         .. "properly maintain the dialect of the text in translation language, Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
-        .. processed
+        .. textForAI
     else
       finalPrompt = ctxPrefix
         .. personaInstruction
+        .. multilingualRule
         .. "Your task is to polish and enhance the following text with excellent grammar and punctuation. Present the refined text in the same language as the input text. "
         .. emojiRule
         .. styleInstruction
         .. depthInstruction
         .. noMarkdownRule
         .. "Output ONLY the final result—never include introductions, explanations, or phrases like 'Here is the refined text' or 'Here is the enhanced content'.\nNo disclaimers, refusals, or meta-commentary are permitted.\n\nText:\n"
-        .. processed
+        .. textForAI
     end
 
     requestUnifiedAI(finalPrompt, function(replyText)
-      enhanceResult(replyText, false, {
+      local finalReply = replyText
+      if maskMap then
+        finalReply = unmaskSensitiveText(replyText, maskMap)
+      end
+      enhanceResult(finalReply, false, {
         rawText = rawOriginal,
         targetNode = opts.targetNode,
         clearFirst = resolvedClearFirst,
@@ -2260,6 +2461,167 @@ function enhanceOrTranslateClipboard(translateMode)
   return true
 end
 
+function runSpokenAICommand(mockInstruction)
+  if not settings.useAIMode then
+    service.speak(t("AI mode has been disabled"))
+    return false
+  end
+  if isDeviceOffline() then
+    service.speak(t("Speech error: Network error"))
+    return false
+  end
+  local targetNode = getEditTextSafe()
+  local targetTxt = targetNode and extractEditBoxText(targetNode) or ""
+  local clipMode = false
+  if trim(targetTxt) == "" then
+    targetTxt = trim(getClipboardTextSafe())
+    clipMode = true
+  end
+  if trim(targetTxt) == "" then
+    service.speak(t("Error! No text to enhance."))
+    return false
+  end
+  local function executeInstruction(instruction)
+    local cmdTxt = trim(tostring(instruction or ""))
+    if cmdTxt == "" then
+      service.speak(t("Error! No text to enhance."))
+      return
+    end
+    local maskMap = nil
+    local textForAI = targetTxt
+    if settings.privacyShield then
+      textForAI, maskMap = maskSensitiveText(targetTxt)
+    end
+    local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(targetNode)) or ""
+    local activeStyleId = (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg)) or normalizeTextStyle(settings.selectedMode)
+    local personaRule = getGlobalAIPersonaInstruction()
+    local noMd = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
+    local promptText = personaRule
+      .. "Follow the user's spoken editing instruction accurately and transform the target text.\n"
+      .. noMd
+      .. "Output ONLY the final transformed text without introductions or commentary.\n\n"
+      .. "Instruction: " .. cmdTxt .. "\n\nTarget Text:\n" .. textForAI
+    service.speak(t("Applying your AI instruction..."))
+    requestUnifiedAI(promptText, function(replyText)
+      local finalReply = maskMap and unmaskSensitiveText(replyText, maskMap) or replyText
+      enhanceResult(finalReply, false, {
+        rawText = targetTxt,
+        targetNode = (not clipMode) and targetNode or nil,
+        clearFirst = true,
+        styleId = activeStyleId,
+        translated = false,
+        usedAI = true,
+        clipboardOnly = clipMode,
+      })
+    end, function(_, errReason)
+      local detail = trim(tostring(errReason or ""))
+      service.speak(t("Error! Please try again.") .. (detail ~= "" and (" (" .. detail .. ")") or ""))
+    end)
+  end
+  if type(mockInstruction) == "string" and trim(mockInstruction) ~= "" then
+    executeInstruction(mockInstruction)
+    return true
+  end
+  service.speak(t("Speak your AI instruction now..."))
+  runSpeechRecognition(settings.selectedLanguage, false, executeInstruction)
+  return true
+end
+
+function proofreadTextBox()
+  local targetNode = getEditTextSafe()
+  local txt = targetNode and extractEditBoxText(targetNode) or ""
+  local clipMode = false
+  if trim(txt) == "" then
+    txt = trim(getClipboardTextSafe())
+    clipMode = true
+  end
+  if trim(txt) == "" then
+    service.speak(t("Error! No text to enhance."))
+    return false
+  end
+  toggleConfiguredTTSSpeak(txt)
+  showTranscriptionPreviewDialog(txt, (not clipMode) and targetNode or nil, true, {
+    rawText = txt,
+    usedAI = false,
+    clipboardOnly = clipMode,
+  })
+  return true
+end
+
+function runContextualSmartReply(mockReplyIdea)
+  if not settings.useAIMode then
+    service.speak(t("AI mode has been disabled"))
+    return false
+  end
+  if isDeviceOffline() then
+    service.speak(t("Speech error: Network error"))
+    return false
+  end
+  local clipCtx = trim(getClipboardTextSafe())
+  if clipCtx == "" then
+    service.speak(t("Copy a message to clipboard first to draft a reply"))
+    return false
+  end
+  local targetNode = getEditTextSafe()
+  local clipOnly = (targetNode == nil)
+  local function generateReply(ideaText)
+    local rawIdea = trim(tostring(ideaText or ""))
+    if rawIdea == "" then
+      service.speak(t("Error! No text to enhance."))
+      return
+    end
+    local combinedMap = {}
+    local safeCtx, safeIdea = clipCtx, rawIdea
+    if settings.privacyShield then
+      local cMap, iMap
+      safeCtx, cMap = maskSensitiveText(clipCtx, "A")
+      safeIdea, iMap = maskSensitiveText(rawIdea, "B")
+      for k, v in pairs(cMap) do combinedMap[k] = v end
+      for k, v in pairs(iMap) do combinedMap[k] = v end
+    end
+    local detectedPkg = (type(detectActivePackageName) == "function" and detectActivePackageName(targetNode)) or ""
+    local activeStyleId = (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg)) or normalizeTextStyle(settings.selectedMode)
+    local effectiveTranslate = (type(resolveEffectiveTranslateEnabled) == "function" and resolveEffectiveTranslateEnabled(detectedPkg, settings.translateText)) or (settings.translateText == true)
+    local tgtLang = (effectiveTranslate and ((type(resolveEffectiveTargetLanguage) == "function" and resolveEffectiveTargetLanguage(detectedPkg, settings.selectedTargetLanguage)) or settings.selectedTargetLanguage)) or nil
+    local styleInstr = getTextStyleInstruction(activeStyleId)
+    local personaRule = getGlobalAIPersonaInstruction()
+    local multiRule = getMultilingualPreserveInstruction(effectiveTranslate)
+    local noMd = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
+    local langInstr = (effectiveTranslate and tgtLang) and ("Write the complete reply in " .. tgtLang .. ".\n") or "Write the reply in the natural language matching the user's idea or incoming message.\n"
+    local promptText = personaRule
+      .. "You are drafting a ready-to-send reply to an incoming message based on the user's brief spoken note.\n"
+      .. styleInstr
+      .. multiRule
+      .. langInstr
+      .. noMd
+      .. "Output ONLY the final reply text without commentary or greetings unless natural.\n\n"
+      .. "Incoming Message:\n" .. safeCtx .. "\n\nUser Reply Note:\n" .. safeIdea
+    service.speak(t("Drafting smart reply..."))
+    requestUnifiedAI(promptText, function(replyText)
+      local finalReply = settings.privacyShield and unmaskSensitiveText(replyText, combinedMap) or replyText
+      enhanceResult(finalReply, false, {
+        rawText = rawIdea,
+        targetNode = targetNode,
+        clearFirst = resolveClearBeforeInsert(false, nil),
+        styleId = activeStyleId,
+        translated = (effectiveTranslate == true),
+        usedAI = true,
+        clipboardOnly = clipOnly,
+      })
+    end, function(_, errReason)
+      local detail = trim(tostring(errReason or ""))
+      service.speak(t("Error! Please try again.") .. (detail ~= "" and (" (" .. detail .. ")") or ""))
+    end)
+  end
+  if type(mockReplyIdea) == "string" and trim(mockReplyIdea) ~= "" then
+    generateReply(mockReplyIdea)
+    return true
+  end
+  service.speak(t("Speak your reply idea now..."))
+  runSpeechRecognition(settings.selectedLanguage, false, generateReply)
+  return true
+end
+
 function loadRecent()
   recentLanguages = {}
   local raw = prefs.getString("recent_languages", "")
@@ -2585,6 +2947,9 @@ local ACTION_MENU_DEFAULTS = {
   { id = "dictate_tgt", labelKey = "Start Voice Dictation With Target Language", defaultLabel = "Start Voice Dictation With Target Language", color = "#FF5722" },
   { id = "enhance_src", labelKey = "Enhance Text from text box in source language", defaultLabel = "Enhance Text from text box in source language", color = "#2196F3" },
   { id = "enhance_tgt", labelKey = "Enhance Text from text box in target language", defaultLabel = "Enhance Text from text box in target language", color = "#673AB7" },
+  { id = "spoken_ai_command", labelKey = "Spoken AI Instruction", defaultLabel = "Spoken AI Instruction", color = "#7C3AED" },
+  { id = "proofread_box", labelKey = "Proofread Text Box", defaultLabel = "Proofread Text Box", color = "#0D9488" },
+  { id = "smart_reply", labelKey = "Contextual Smart Reply", defaultLabel = "Contextual Smart Reply", color = "#2563EB" },
   { id = "clipboard_enhance", labelKey = "Enhance Clipboard Text", defaultLabel = "Enhance Clipboard Text", color = "#0EA5E9" },
   { id = "clipboard_translate", labelKey = "Translate Clipboard Text", defaultLabel = "Translate Clipboard Text", color = "#6366F1" },
   { id = "swap_langs", labelKey = "Swap Source & Target Languages", defaultLabel = "Swap Source & Target Languages", color = "#0284C7" },
@@ -2744,6 +3109,12 @@ local function runActionMenuItem(id)
     enhanceTextInSourceLanguage()
   elseif id == "enhance_tgt" then
     enhanceTextInTargetLanguage()
+  elseif id == "spoken_ai_command" then
+    runSpokenAICommand()
+  elseif id == "proofread_box" then
+    proofreadTextBox()
+  elseif id == "smart_reply" then
+    runContextualSmartReply()
   elseif id == "clipboard_enhance" then
     enhanceOrTranslateClipboard(false)
   elseif id == "clipboard_translate" then
@@ -2781,12 +3152,33 @@ end
 function showOptionsDialog()
   vibrate(70)
   local config = getActionMenuConfig()
+  local activePkg = (type(detectActivePackageName) == "function" and detectActivePackageName(nil)) or ""
+  local activeStyle = (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(activePkg)) or settings.selectedMode
+  local activeStyleLbl = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(activeStyle)) or tostring(activeStyle)
+  local statusBanner = tostring(settings.selectedLanguage or "")
+  if settings.translateText then
+    statusBanner = statusBanner .. " -> " .. tostring(settings.selectedTargetLanguage or "")
+  end
+  statusBanner = statusBanner .. " | " .. activeStyleLbl .. " | AI: " .. ((settings.useAIMode and t("Yes")) or t("No"))
+
   local menuContainer = {
     LinearLayout,
     orientation = LinearLayout.VERTICAL,
     layout_width = "fill",
     layout_height = "wrap_content",
     padding = "10dp",
+    {
+      TextView,
+      id = "action_menu_status_text",
+      text = statusBanner,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textColor = "#38BDF8",
+      backgroundColor = "#1E293B",
+      padding = "10dp",
+      textSize = 13,
+      focusable = true,
+    },
   }
   local shownCount = 0
   for _, entry in ipairs(config) do
@@ -3493,6 +3885,7 @@ function showLanguageSettingsDialog()
         target_language_button.setText(t("Selected target language:") .. " " .. settings.selectedTargetLanguage)
       end),
       makeSwitchItem("translate_text_switch", "Translate result text", settings.translateText, settings.useAIMode),
+      makeSwitchItem("multilingual_preserve_switch", "Preserve mixed languages naturally when enhancing", settings.multilingualPreserve == true, settings.useAIMode),
       btn(t("Back"), "#475569", function()
         vibrate()
         if subSettingsDlg then subSettingsDlg.dismiss() end
@@ -3505,6 +3898,7 @@ function showLanguageSettingsDialog()
     updateTTS()
     target_language_button.setEnabled(arg)
   end)
+  bindSettingSwitch(multilingual_preserve_switch, "multilingualPreserve", "multilingual_preserve", "Mixed language preservation enabled", "Mixed language preservation disabled")
 end
 
 function showGlobalAIPersonaDialog()
@@ -3740,6 +4134,8 @@ function showAISettingsDialog()
         end,
       },
       makeSwitchItem("apply_style_in_chat_switch", "Apply selected text style in Chat with AI", settings.applyStyleInChat == true, settings.useAIMode),
+      makeSwitchItem("privacy_shield_switch", "Privacy Shield (Mask phone, email, OTP & card numbers before AI)", settings.privacyShield == true, settings.useAIMode),
+      makeSwitchItem("short_reply_verbatim_switch", "Keep very short replies verbatim (under 5 words)", settings.shortReplyVerbatim == true, settings.useAIMode),
       makeSwitchItem("provide_context_switch", "Provide context for AI always", settings.provideContextForAI, settings.useAIMode),
       makeSwitchItem("add_emoji_switch", "Add Emojis to the result text", settings.addEmoji, settings.useAIMode),
       makeSwitchItem("smart_emoji_guard_switch", "Skip forced emojis in Formal, Academic & Objective styles", settings.smartEmojiGuard ~= false, settings.useAIMode and settings.addEmoji),
@@ -3821,6 +4217,12 @@ function showAISettingsDialog()
     if apply_style_in_chat_switch then
       apply_style_in_chat_switch.setEnabled(arg)
     end
+    if privacy_shield_switch then
+      privacy_shield_switch.setEnabled(arg)
+    end
+    if short_reply_verbatim_switch then
+      short_reply_verbatim_switch.setEnabled(arg)
+    end
     if global_ai_persona_button then
       global_ai_persona_button.setEnabled(arg)
     end
@@ -3843,6 +4245,8 @@ function showAISettingsDialog()
   end)
   bindSettingSwitch(smart_emoji_guard_switch, "smartEmojiGuard", "smart_emoji_guard", "Formal emoji protection enabled", "Formal emoji protection disabled")
   bindSettingSwitch(selective_emoji_switch, "selectiveEmojiMode", "selective_emoji_mode", "Emoji suggestion dialog will now appear before text insertion", "Emoji suggestion dialog has been disabled")
+  bindSettingSwitch(privacy_shield_switch, "privacyShield", "privacy_shield", "Privacy Shield enabled", "Privacy Shield disabled")
+  bindSettingSwitch(short_reply_verbatim_switch, "shortReplyVerbatim", "short_reply_verbatim", "Short reply verbatim mode enabled", "Short reply verbatim mode disabled")
 end
 
 function showFeedbackUISettingsDialog()
@@ -4154,11 +4558,50 @@ function showSettings()
     { label = t("Chat with AI"), keys = "chat ai ask chatgpt conversation multi turn insert", open = function() safeChatDialog() end },
     { label = t("Word Dictionary"), keys = "word dictionary replace add vocabulary", open = function() showWordDictionaryDialog() end },
     { label = t("Enhance Clipboard Text") .. " -> " .. t("Customize Action Menu"), keys = "clipboard enhance translate directly copy polish", open = function() showCustomizeActionMenuDialog() end },
-    { label = t("Backup and Restore"), keys = "backup restore json export import share", open = function() showBackupRestoreDialog() end },
+    { label = t("Spoken AI Instruction") .. " -> " .. t("Customize Action Menu"), keys = "spoken ai instruction voice command edit box", open = function() showCustomizeActionMenuDialog() end },
+    { label = t("Proofread Text Box") .. " -> " .. t("Customize Action Menu"), keys = "proofread readback tts listen edit text box", open = function() showCustomizeActionMenuDialog() end },
+    { label = t("Contextual Smart Reply") .. " -> " .. t("Customize Action Menu"), keys = "smart reply context clipboard draft response", open = function() showCustomizeActionMenuDialog() end },
+    { label = t("Privacy Shield (Mask phone, email, OTP & card numbers before AI)") .. " -> " .. t("AI & Model Settings"), keys = "privacy shield mask phone email otp card sensitive", open = function() showAISettingsDialog() end },
+    { label = t("Keep very short replies verbatim (under 5 words)") .. " -> " .. t("AI & Model Settings"), keys = "short reply verbatim quick threshold", open = function() showAISettingsDialog() end },
+    { label = t("Preserve mixed languages naturally when enhancing") .. " -> " .. t("Language & Translation Settings"), keys = "multilingual mixed code switch preserve", open = function() showLanguageSettingsDialog() end },
+    { label = t("Backup and Restore"), keys = "backup restore json export import share history", open = function() showBackupRestoreDialog() end },
     { label = t("Updates & What's New"), keys = "update updater check latest version whats new changelog download auto", open = function() showUpdateAndWhatsNewDialog() end },
     { label = t("Developers"), keys = "developer sandeep ghimeere nepal copyright telegram whatsapp email contact channel", open = function() showDevelopersDialog() end },
     { label = t("Reset Settings"), keys = "reset clear default factory settings", open = function() showConfirmationDialog() end },
   }
+
+  if type(loadWorkflowPresets) == "function" then
+    for _, presetEntry in ipairs(loadWorkflowPresets()) do
+      local pRef = presetEntry
+      table.insert(searchEntries, {
+        label = t("Quick Presets") .. ": " .. tostring(pRef.name),
+        keys = "preset " .. tostring(pRef.name) .. " " .. tostring(pRef.selectedMode or ""),
+        open = function()
+          if type(applyWorkflowPreset) == "function" then
+            applyWorkflowPreset(pRef)
+            service.speak(t("Preset applied") .. ": " .. tostring(pRef.name))
+          end
+        end,
+      })
+    end
+  end
+  for trig, expVal in pairs(loadVoiceSnippets()) do
+    local tName = tostring(trig)
+    table.insert(searchEntries, {
+      label = t("Voice Snippets") .. ": " .. tName,
+      keys = "snippet " .. tName .. " " .. tostring(expVal or ""),
+      open = function() showVoiceSnippetsDialog() end,
+    })
+  end
+  if type(loadAppStyleRules) == "function" then
+    for _, ruleEntry in ipairs(loadAppStyleRules()) do
+      table.insert(searchEntries, {
+        label = t("App Auto Style Rules") .. ": " .. tostring(ruleEntry.appName or ruleEntry.packageName),
+        keys = "app rule " .. tostring(ruleEntry.appName or "") .. " " .. tostring(ruleEntry.packageName or ""),
+        open = function() showAppStyleRulesDialog() end,
+      })
+    end
+  end
 
   local searchSlotWidgets = {}
   for i = 1, 15 do
@@ -4414,18 +4857,17 @@ function showSettings()
           return
         end
         local matches = {}
-        local hasMore = false
+        local totalMatches = 0
         for _, entry in ipairs(searchEntries) do
           local hay = (tostring(entry.label) .. " " .. tostring(entry.keys)):lower()
           if string.find(hay, q, 1, true) then
+            totalMatches = totalMatches + 1
             if #matches < 15 then
               table.insert(matches, entry)
-            else
-              hasMore = true
-              break
             end
           end
         end
+        local hasMore = totalMatches > 15
         pcall(function()
           if settings_search_clear_btn then settings_search_clear_btn.setVisibility(View.VISIBLE) end
           if settings_categories_box then settings_categories_box.setVisibility(View.GONE) end
@@ -4449,6 +4891,7 @@ function showSettings()
             end
           end
           if search_more_results_text then
+            search_more_results_text.setText(t("Showing first 15 matches. Type more to narrow results.") .. " (" .. tostring(totalMatches) .. ")")
             search_more_results_text.setVisibility(hasMore and View.VISIBLE or View.GONE)
           end
           if search_no_results_text then
@@ -4587,6 +5030,24 @@ function backupSettings(isAutoPreUpdate)
   exportData.custom_ai_persona = prefs.getString("custom_ai_persona", settings.customAiPersona or "")
   exportData.voice_snippets_json = prefs.getString("voice_snippets_json", settings.voiceSnippetsJson or "")
   exportData.dictation_stats_json = prefs.getString("dictation_stats_json", settings.dictationStatsJson or "")
+  exportData.include_history_in_backup = (settings.includeHistoryInBackup == true)
+  exportData.privacy_shield = (settings.privacyShield == true)
+  exportData.short_reply_verbatim = (settings.shortReplyVerbatim == true)
+  exportData.multilingual_preserve = (settings.multilingualPreserve == true)
+  if settings.includeHistoryInBackup == true then
+    if type(loadDictationHistory) == "function" then
+      local okH, hList = pcall(loadDictationHistory)
+      if okH and type(hList) == "table" then
+        exportData.dictation_history = hList
+      end
+    end
+    if type(loadChatHistoryFromDisk) == "function" then
+      local okC, msgs, lRep, lUsr = pcall(loadChatHistoryFromDisk)
+      if okC and type(msgs) == "table" then
+        exportData.chat_history = { messages = msgs, lastReply = lRep or "", lastUserPrompt = lUsr or "" }
+      end
+    end
+  end
   exportData.enable_app_style_rules = (settings.enableAppStyleRules == true)
   exportData.rewrite_depth = normalizeRewriteDepth(settings.rewriteDepth)
   exportData.spoken_commands = (settings.spokenCommands == true)
@@ -4651,6 +5112,10 @@ function restoreSettings()
   settings.customAiPersona = decoded.customAiPersona or decoded.custom_ai_persona or ""
   settings.voiceSnippetsJson = decoded.voiceSnippetsJson or decoded.voice_snippets_json or ""
   settings.dictationStatsJson = decoded.dictationStatsJson or decoded.dictation_stats_json or ""
+  settings.includeHistoryInBackup = (pickBool("includeHistoryInBackup", "include_history_in_backup", false) == true)
+  settings.privacyShield = (pickBool("privacyShield", "privacy_shield", false) == true)
+  settings.shortReplyVerbatim = (pickBool("shortReplyVerbatim", "short_reply_verbatim", false) == true)
+  settings.multilingualPreserve = (pickBool("multilingualPreserve", "multilingual_preserve", false) == true)
   settings.enableAppStyleRules = (pickBool("enableAppStyleRules", "enable_app_style_rules", false) == true)
   settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
   settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
@@ -4694,6 +5159,15 @@ function restoreSettings()
   settings.smartEmojiGuard = (pickBool("smartEmojiGuard", "smart_emoji_guard", true) ~= false)
   settings.autoCheckUpdates = (pickBool("autoCheckUpdates", "auto_check_updates", true) ~= false)
 
+  if type(decoded.dictation_history) == "table" and type(saveDictationHistoryList) == "function" then
+    pcall(saveDictationHistoryList, decoded.dictation_history)
+  end
+  if type(decoded.chat_history) == "table" and type(decoded.chat_history.messages) == "table" and type(saveChatHistoryToDisk) == "function" then
+    pcall(saveChatHistoryToDisk, decoded.chat_history.messages, decoded.chat_history.lastReply or "", decoded.chat_history.lastUserPrompt or "")
+    if chatHistory ~= nil then chatHistory = decoded.chat_history.messages end
+    if lastChatReply ~= nil then lastChatReply = decoded.chat_history.lastReply or "" end
+    if lastChatUserPrompt ~= nil then lastChatUserPrompt = decoded.chat_history.lastUserPrompt or "" end
+  end
   if decoded.word_dictionary then
     wordDict = decoded.word_dictionary
     saveWordDictionary()
@@ -4717,6 +5191,10 @@ function restoreSettings()
   save("custom_ai_persona", settings.customAiPersona)
   save("voice_snippets_json", settings.voiceSnippetsJson)
   save("dictation_stats_json", settings.dictationStatsJson)
+  save("include_history_in_backup", settings.includeHistoryInBackup)
+  save("privacy_shield", settings.privacyShield)
+  save("short_reply_verbatim", settings.shortReplyVerbatim)
+  save("multilingual_preserve", settings.multilingualPreserve)
   save("enable_app_style_rules", settings.enableAppStyleRules)
   save("rewrite_depth", settings.rewriteDepth)
   save("spoken_commands", settings.spokenCommands)
@@ -4817,6 +5295,10 @@ function reloadAllSettingsFromPreferences()
   settings.customAiPersona = prefs.getString("custom_ai_persona", "")
   settings.voiceSnippetsJson = prefs.getString("voice_snippets_json", "")
   settings.dictationStatsJson = prefs.getString("dictation_stats_json", "")
+  settings.includeHistoryInBackup = prefs.getBoolean("include_history_in_backup", false)
+  settings.privacyShield = prefs.getBoolean("privacy_shield", false)
+  settings.shortReplyVerbatim = prefs.getBoolean("short_reply_verbatim", false)
+  settings.multilingualPreserve = prefs.getBoolean("multilingual_preserve", false)
 end
 
 function clearAllSettings()
@@ -4892,6 +5374,10 @@ function clearAllSettings()
     customAiPersona = "",
     voiceSnippetsJson = "",
     dictationStatsJson = "",
+    includeHistoryInBackup = false,
+    privacyShield = false,
+    shortReplyVerbatim = false,
+    multilingualPreserve = false,
   }
   loadTranslationStrings()
   updateTTS()
@@ -4915,6 +5401,7 @@ function showBackupRestoreDialog()
       padding = "10dp",
     },
     makeSwitchItem("include_api_keys_backup_switch", "Include Custom API Keys in Backup", settings.includeApiKeysInBackup ~= false),
+    makeSwitchItem("include_history_backup_switch", "Include Dictation & Chat History in Backup", settings.includeHistoryInBackup == true),
     {
       LinearLayout,
       orientation = LinearLayout.HORIZONTAL,
@@ -4968,6 +5455,7 @@ function showBackupRestoreDialog()
     end),
   })
   bindSettingSwitch(include_api_keys_backup_switch, "includeApiKeysInBackup", "include_api_keys_in_backup", "API keys will be included in backup", "API keys will be excluded from backup")
+  bindSettingSwitch(include_history_backup_switch, "includeHistoryInBackup", "include_history_in_backup", "Dictation and chat history will be included in backup", "Dictation and chat history excluded from backup")
 end
 
 function showAddWordDialog(editSrc, editRepl)
@@ -5705,10 +6193,21 @@ function showDictationStatsDialog()
   end
   local topStyleSummary = (#topStyleLines > 0) and table.concat(topStyleLines, "\n") or t("No dictations recorded yet")
 
-  local summaryText = t("Total Dictations") .. ": " .. tostring(st.totalDictations or 0)
+  local avgWords = 0
+  if (st.totalDictations or 0) > 0 then
+    avgWords = math.floor(((st.totalWords or 0) / st.totalDictations) * 10 + 0.5) / 10
+  end
+
+  local summaryText = t("Today") .. " (" .. tostring(st.todayDate or os.date("%Y-%m-%d")) .. "): "
+    .. tostring(st.todayDictations or 0) .. " " .. t("Total Dictations") .. ", "
+    .. tostring(st.todayWords or 0) .. " " .. t("Total Words")
+    .. "\n\n" .. t("Total Dictations") .. ": " .. tostring(st.totalDictations or 0)
     .. "\n" .. t("Total Words") .. ": " .. tostring(st.totalWords or 0)
+    .. "\n" .. t("Average Words per Dictation") .. ": " .. tostring(avgWords)
     .. "\n" .. t("Total Characters") .. ": " .. tostring(st.totalCharacters or 0)
     .. "\n" .. t("AI Enhancements") .. ": " .. tostring(st.aiEnhancements or 0)
+    .. "\n" .. t("Voice Dictations") .. ": " .. tostring(st.voiceDictations or 0)
+    .. "   " .. t("Clipboard Actions") .. ": " .. tostring(st.clipboardActions or 0)
     .. "\n\n" .. t("Top Used Styles") .. ":\n" .. topStyleSummary
 
   statsDlg = dlgCreate(t("Dictation Statistics"), {
@@ -5738,6 +6237,18 @@ function showDictationStatsDialog()
         layout_width = "fill",
         layout_height = "wrap_content",
         layout_marginTop = "14dp",
+        btn(t("Export"), "#0284C7", function()
+          vibrate()
+          ensureDirExists(dataDir)
+          local expPath = tostring(dataDir or "") .. "dictation_stats_export.txt"
+          local f = io.open(expPath, "w")
+          if f then
+            f:write(summaryText .. "\n")
+            f:close()
+          end
+          pcall(function() service.copy(summaryText) end)
+          service.speak(t("Statistics copied and exported to Downloads folder"))
+        end, 1),
         btn(t("Reset Stats"), "#DC2626", function()
           vibrate()
           saveDictationStats({
@@ -5745,6 +6256,11 @@ function showDictationStatsDialog()
             totalWords = 0,
             totalCharacters = 0,
             aiEnhancements = 0,
+            voiceDictations = 0,
+            clipboardActions = 0,
+            todayDate = os.date("%Y-%m-%d"),
+            todayDictations = 0,
+            todayWords = 0,
             styleCounts = {},
           })
           service.speak(t("Statistics reset"))
