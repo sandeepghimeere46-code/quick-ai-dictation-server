@@ -693,6 +693,122 @@ local function showEditPresetDialog(presetsList, index)
   })
 end
 
+function applyWorkflowPreset(picked)
+  if type(picked) ~= "table" then
+    return false
+  end
+  if picked.selectedLanguage then
+    settings.selectedLanguage = picked.selectedLanguage
+    save("selected_language", picked.selectedLanguage)
+  end
+  if picked.selectedTargetLanguage then
+    settings.selectedTargetLanguage = picked.selectedTargetLanguage
+    save("selected_target_language", picked.selectedTargetLanguage)
+  end
+  settings.translateText = (picked.translateText == true)
+  save("translate_text", settings.translateText)
+  settings.selectedMode = normalizeTextStyle(picked.selectedMode or "normal")
+  save("selected_mode", settings.selectedMode)
+  if picked.customStylePrompt and picked.customStylePrompt ~= "" then
+    settings.customStylePrompt = picked.customStylePrompt
+    save("custom_style_prompt", picked.customStylePrompt)
+  end
+  settings.useAIMode = (picked.useAIMode ~= false)
+  save("use_ai_mode", settings.useAIMode)
+  settings.addEmoji = (picked.addEmoji == true)
+  save("add_emoji", settings.addEmoji)
+  if picked.rewriteDepth ~= nil then
+    settings.rewriteDepth = (type(normalizeRewriteDepth) == "function" and normalizeRewriteDepth(picked.rewriteDepth)) or tostring(picked.rewriteDepth)
+    save("rewrite_depth", settings.rewriteDepth)
+  end
+  if picked.spokenCommands ~= nil then
+    settings.spokenCommands = (picked.spokenCommands == true)
+    save("spoken_commands", settings.spokenCommands)
+  end
+  if picked.voiceInsertMode == "clear_and_insert" or picked.voiceInsertMode == "insert_without_clearing" then
+    settings.voiceInsertMode = picked.voiceInsertMode
+    save("voice_insert_mode", settings.voiceInsertMode)
+  end
+  if picked.enhanceInsertMode == "clear_and_insert" or picked.enhanceInsertMode == "insert_without_clearing" then
+    settings.enhanceInsertMode = picked.enhanceInsertMode
+    save("enhance_insert_mode", settings.enhanceInsertMode)
+  end
+  if picked.showPreview ~= nil then
+    settings.showPreview = (picked.showPreview == true)
+    save("show_preview", settings.showPreview)
+  end
+  recordRecentTextStyle(settings.selectedMode)
+  if type(updateTTS) == "function" then
+    updateTTS()
+  end
+  return true
+end
+
+function showQuickPresetSwitcherDialog()
+  if presetQuickDlg then
+    pcall(function() presetQuickDlg.dismiss() end)
+    presetQuickDlg = nil
+  end
+  local presets = loadWorkflowPresets()
+  if #presets == 0 then
+    service.speak(t("No presets saved yet"))
+    showPresetsDialog()
+    return
+  end
+  local container = {
+    LinearLayout,
+    orientation = LinearLayout.VERTICAL,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    padding = "14dp",
+    {
+      TextView,
+      text = t("Tap a preset below to switch immediately."),
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      textColor = "#CBD5E1",
+      textSize = 13,
+      padding = "8dp",
+    },
+  }
+  for _, p in ipairs(presets) do
+    local picked = p
+    local styleLabel = getTextStyleDisplayLabel(picked.selectedMode or "normal")
+    local summary = picked.name .. " (" .. styleLabel .. ")"
+    table.insert(container, btn(summary, "#7C3AED", function()
+      vibrate()
+      applyWorkflowPreset(picked)
+      if presetQuickDlg then
+        pcall(function() presetQuickDlg.dismiss() end)
+        presetQuickDlg = nil
+      end
+      service.speak(t("Preset applied") .. ": " .. picked.name)
+    end))
+  end
+  table.insert(container, btn(t("Manage Presets"), "#0284C7", function()
+    vibrate()
+    if presetQuickDlg then
+      pcall(function() presetQuickDlg.dismiss() end)
+      presetQuickDlg = nil
+    end
+    showPresetsDialog()
+  end))
+  table.insert(container, btn(t("Back"), "#475569", function()
+    vibrate()
+    if presetQuickDlg then
+      pcall(function() presetQuickDlg.dismiss() end)
+      presetQuickDlg = nil
+    end
+  end))
+  presetQuickDlg = dlgCreate(t("Switch Quick Preset"), {
+    ScrollView,
+    layout_width = "fill",
+    layout_height = "wrap_content",
+    backgroundColor = "#0F172A",
+    container,
+  })
+end
+
 function showPresetsDialog()
   if presetsDlg then
     pcall(function() presetsDlg.dismiss() end)
@@ -840,50 +956,7 @@ function showPresetsDialog()
               },
               btn(t("Apply Preset"), "#16A34A", function()
                 vibrate()
-                if picked.selectedLanguage then
-                  settings.selectedLanguage = picked.selectedLanguage
-                  save("selected_language", picked.selectedLanguage)
-                end
-                if picked.selectedTargetLanguage then
-                  settings.selectedTargetLanguage = picked.selectedTargetLanguage
-                  save("selected_target_language", picked.selectedTargetLanguage)
-                end
-                settings.translateText = (picked.translateText == true)
-                save("translate_text", settings.translateText)
-                settings.selectedMode = normalizeTextStyle(picked.selectedMode or "normal")
-                save("selected_mode", settings.selectedMode)
-                if picked.customStylePrompt and picked.customStylePrompt ~= "" then
-                  settings.customStylePrompt = picked.customStylePrompt
-                  save("custom_style_prompt", picked.customStylePrompt)
-                end
-                settings.useAIMode = (picked.useAIMode ~= false)
-                save("use_ai_mode", settings.useAIMode)
-                settings.addEmoji = (picked.addEmoji == true)
-                save("add_emoji", settings.addEmoji)
-                if picked.rewriteDepth ~= nil then
-                  settings.rewriteDepth = (type(normalizeRewriteDepth) == "function" and normalizeRewriteDepth(picked.rewriteDepth)) or tostring(picked.rewriteDepth)
-                  save("rewrite_depth", settings.rewriteDepth)
-                end
-                if picked.spokenCommands ~= nil then
-                  settings.spokenCommands = (picked.spokenCommands == true)
-                  save("spoken_commands", settings.spokenCommands)
-                end
-                if picked.voiceInsertMode == "clear_and_insert" or picked.voiceInsertMode == "insert_without_clearing" then
-                  settings.voiceInsertMode = picked.voiceInsertMode
-                  save("voice_insert_mode", settings.voiceInsertMode)
-                end
-                if picked.enhanceInsertMode == "clear_and_insert" or picked.enhanceInsertMode == "insert_without_clearing" then
-                  settings.enhanceInsertMode = picked.enhanceInsertMode
-                  save("enhance_insert_mode", settings.enhanceInsertMode)
-                end
-                if picked.showPreview ~= nil then
-                  settings.showPreview = (picked.showPreview == true)
-                  save("show_preview", settings.showPreview)
-                end
-                recordRecentTextStyle(settings.selectedMode)
-                if type(updateTTS) == "function" then
-                  updateTTS()
-                end
+                applyWorkflowPreset(picked)
                 if presetItemDlg then
                   pcall(function() presetItemDlg.dismiss() end)
                   presetItemDlg = nil

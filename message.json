@@ -1,6 +1,6 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.3",
-  "updated_at": "2026-12-25T06:15:43Z",
-  "message": "Quick AI Dictation v2.3 is now available!\n\nWhat's New:\n1. Pin Favorites in Dictation History (kept permanently at top beyond the 25-item cap) + smoother post-dismiss text insertion.\n2. Full Quick Presets support: now saves & applies Rewrite Depth, Spoken Commands, Insert into Field modes, and Show Preview.\n3. Live Status Summaries on Settings category buttons & Word Dictionary Export / Import (.txt).\n4. Optional 'Undo Last Dictation' action in Action Menu + Emoji Picker SparseBooleanArray & Chat clipboard fixes.\n5. All 17 languages updated cleanly (479 synced translation keys).\n\nDeveloper: Sandeep Ghimeere (Made in Nepal)"
+  "version": "2.4",
+  "updated_at": "2026-12-25",
+  "message": "Quick AI Dictation v2.4 is live! Highlights: Offline Voice Snippets, Spoken Undo Commands ('scratch that' / 'delete last word'), Global AI Persona Rule, Direct Clipboard Enhance & Translate, 1-Tap Action Menu Language Swap & Quick Preset Switcher, In-Preview Shorten/Translate/Speak, and Local Dictation Statistics Dashboard."
 }

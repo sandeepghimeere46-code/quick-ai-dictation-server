@@ -442,7 +442,9 @@ function showChatDialog()
         historyBlock = "Conversation history:\n" .. table.concat(histLines, "\n") .. "\n\n"
       end
 
+      local personaRule = (type(getGlobalAIPersonaInstruction) == "function" and getGlobalAIPersonaInstruction()) or ""
       local promptWithRule = styleHint
+        .. personaRule
         .. "Answer clearly in plain text without Markdown symbols like asterisks (*) or backticks (`).\n\n"
         .. historyBlock
         .. "User: " .. userMsg .. "\nAssistant:"
