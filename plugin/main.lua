@@ -1021,27 +1021,45 @@ function showEmojiSelectionDialog(inputText, extra, onDone)
         local combined = extra
         local checked = emoji_listview.getCheckedItemPositions()
         if checked then
-          for i = 0, checked.size() - 1 do
+          for i = 0, #uniqueEmojis - 1 do
             if checked.get(i) then
               combined = combined .. " " .. uniqueEmojis[i + 1]
             end
           end
         end
-        emojiDlg.dismiss()
+        if emojiDlg then
+          pcall(function() emojiDlg.dismiss() end)
+          emojiDlg = nil
+        end
         onDone(combined)
       end, 1),
       btn(t("Keep All"), "#4CAF50", function()
         vibrate()
-        emojiDlg.dismiss()
+        if emojiDlg then
+          pcall(function() emojiDlg.dismiss() end)
+          emojiDlg = nil
+        end
         onDone(inputText)
       end, 1),
       btn(t("Remove All"), "#F44336", function()
         vibrate()
-        emojiDlg.dismiss()
+        if emojiDlg then
+          pcall(function() emojiDlg.dismiss() end)
+          emojiDlg = nil
+        end
         onDone(extra)
       end, 1),
     },
   })
+  pcall(function()
+    if emojiDlg and emojiDlg.setOnDismissListener then
+      emojiDlg.setOnDismissListener({
+        onDismiss = function()
+          releaseWakeLockSafe()
+        end,
+      })
+    end
+  end)
   emoji_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, uniqueEmojis))
   emoji_listview.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE)
   for i = 0, #uniqueEmojis - 1 do
@@ -1200,6 +1218,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
             if type(recordDictationHistory) == "function" then
               pcall(recordDictationHistory, rawForHist, edited, styleUsed, didTranslate)
             end
+            recordLastUndoState(rawForHist, edited)
             if deliverOutputText(targetNode, edited, clearFirst) then
               speakText(edited)
             end
@@ -1261,6 +1280,18 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
   end)
 end
 
+lastDictationUndoState = { rawText = "", outputText = "" }
+
+local function recordLastUndoState(rawTxt, outTxt)
+  local o = trim(tostring(outTxt or ""))
+  if o ~= "" then
+    lastDictationUndoState = {
+      rawText = trim(tostring(rawTxt or "")) ~= "" and tostring(rawTxt) or o,
+      outputText = tostring(outTxt),
+    }
+  end
+end
+
 local function finishAndDeliverText(targetNode, finalText, rawOriginal, styleId, didTranslate, clearFirst, opts, speakAfterInsert)
   opts = opts or {}
   if settings.showPreview and not opts.suppressPreview then
@@ -1277,9 +1308,12 @@ local function finishAndDeliverText(targetNode, finalText, rawOriginal, styleId,
     pcall(recordDictationHistory, rawOriginal, finalText, styleId, didTranslate)
   end
   if deliverOutputText(targetNode, finalText, clearFirst) then
+    recordLastUndoState(rawOriginal, finalText)
     if speakAfterInsert ~= false then
       speakText(finalText)
     end
+  else
+    recordLastUndoState(rawOriginal, finalText)
   end
   releaseWakeLockSafe()
 end
@@ -2149,6 +2183,7 @@ local ACTION_MENU_DEFAULTS = {
   { id = "app_rules", labelKey = "App Auto Style Rules", defaultLabel = "App Auto Style Rules", color = "#0F766E" },
   { id = "presets", labelKey = "Quick Presets", defaultLabel = "Quick Presets", color = "#7C3AED" },
   { id = "history", labelKey = "Dictation History & Undo", defaultLabel = "Dictation History & Undo", color = "#B45309" },
+  { id = "undo_last", labelKey = "Undo Last Dictation", defaultLabel = "Undo Last Dictation", color = "#DC2626" },
   { id = "check_updates", labelKey = "Check for Updates & What's New", defaultLabel = "Check for Updates & What's New", color = "#0284C7" },
   { id = "settings", labelKey = "Settings", defaultLabel = "Settings", color = "#FF9800" },
   { id = "chat_ai", labelKey = "Chat with AI", defaultLabel = "Chat with AI", color = "#9C27B0" },
@@ -2234,6 +2269,52 @@ local function getActionMenuItemDisplayLabel(entry)
   return def.defaultLabel
 end
 
+function undoLastDictation()
+  local rawTxt = trim(tostring((lastDictationUndoState and lastDictationUndoState.rawText) or ""))
+  local outTxt = tostring((lastDictationUndoState and lastDictationUndoState.outputText) or "")
+  if rawTxt == "" and type(loadDictationHistory) == "function" then
+    local hist = loadDictationHistory()
+    if hist and hist[1] and trim(hist[1].rawText or "") ~= "" then
+      rawTxt = tostring(hist[1].rawText)
+      outTxt = tostring(hist[1].outputText or "")
+    end
+  end
+  if rawTxt == "" then
+    service.speak(t("No recent dictation to undo"))
+    return false
+  end
+  local ed = getEditTextSafe()
+  if ed then
+    local boxTxt = extractEditBoxText(ed) or ""
+    if outTxt ~= "" and boxTxt == trim(outTxt) then
+      local okRep = pcall(function()
+        service.clear(ed)
+        service.insert(ed, rawTxt)
+      end)
+      if okRep then
+        service.speak(t("Raw text inserted"))
+        return true
+      end
+    elseif outTxt ~= "" then
+      local cleanOut = trim(outTxt)
+      if #boxTxt >= #cleanOut and boxTxt:sub(-#cleanOut) == cleanOut then
+        local prefix = boxTxt:sub(1, #boxTxt - #cleanOut)
+        local okRep = pcall(function()
+          service.clear(ed)
+          service.insert(ed, prefix .. rawTxt)
+        end)
+        if okRep then
+          service.speak(t("Raw text inserted"))
+          return true
+        end
+      end
+    end
+  end
+  pcall(function() service.copy(rawTxt) end)
+  service.speak(t("Raw text copied to clipboard"))
+  return false
+end
+
 local function runActionMenuItem(id)
   if id == "dictate_src" then
     startSpeechRecognition()
@@ -2251,6 +2332,8 @@ local function runActionMenuItem(id)
     showPresetsDialog()
   elseif id == "history" then
     showHistoryDialog()
+  elseif id == "undo_last" then
+    undoLastDictation()
   elseif id == "check_updates" then
     showUpdateAndWhatsNewDialog()
   elseif id == "settings" then
@@ -2823,7 +2906,7 @@ function showGeneralSettingsDialog()
         paddingBottom = "8dp",
       },
       makeSwitchItem("spoken_commands_switch", "Convert spoken formatting commands (new line, new paragraph)", settings.spokenCommands == true),
-      btn(t("Insert into Field"), "#0F766E", function()
+      btn(t("Insert into Field") .. " (" .. (settings.voiceInsertMode == "clear_and_insert" and t("Clear") or t("Append")) .. " / " .. (settings.enhanceInsertMode ~= "insert_without_clearing" and t("Clear") or t("Append")) .. ")", "#0F766E", function()
         vibrate()
         showInsertIntoFieldDialog()
       end),
@@ -3736,19 +3819,19 @@ function showSettings()
         orientation = LinearLayout.VERTICAL,
         layout_width = "fill",
         layout_height = "wrap_content",
-        btn(t("General Settings"), "#2563EB", function()
+        btn(t("General Settings") .. " (" .. (settings.showPreview and (t("Show Preview") .. ", ") or "") .. (settings.useContinuousVoiceDictation and t("Continuous") or t("Single")) .. ")", "#2563EB", function()
           vibrate()
           showGeneralSettingsDialog()
         end),
-        btn(t("Language & Translation Settings"), "#0D9488", function()
+        btn(t("Language & Translation Settings") .. " (" .. tostring(settings.selectedLanguage) .. (settings.translateText and (" -> " .. tostring(settings.selectedTargetLanguage)) or "") .. ")", "#0D9488", function()
           vibrate()
           showLanguageSettingsDialog()
         end),
-        btn(t("AI & Model Settings"), "#7C3AED", function()
+        btn(t("AI & Model Settings") .. " (" .. (settings.useAIMode and getTextStyleDisplayLabel(settings.selectedMode) or t("Off")) .. ")", "#7C3AED", function()
           vibrate()
           showAISettingsDialog()
         end),
-        btn(t("Feedback, Sound & UI Settings"), "#D97706", function()
+        btn(t("Feedback, Sound & UI Settings") .. " (" .. tostring(settings.currentUILang) .. ", " .. string.format("%.2gx", tonumber(settings.ttsSpeechRate) or 1.0) .. ")", "#D97706", function()
           vibrate()
           showFeedbackUISettingsDialog()
         end),
@@ -4471,6 +4554,71 @@ function showWordDictionaryDialog()
       layout_weight = 1,
       backgroundColor = "#FFFFFF",
       layout_margin = "10dp",
+    },
+    {
+      LinearLayout,
+      orientation = LinearLayout.HORIZONTAL,
+      layout_width = "fill",
+      layout_height = "wrap_content",
+      layout_margin = "10dp",
+      btn(t("Export"), "#0D9488", function()
+        vibrate()
+        if #keyList == 0 then
+          service.speak(t("No saved words to export"))
+          return
+        end
+        ensureDirExists(dataDir)
+        local expPath = tostring(dataDir or "") .. "word_dictionary_export.txt"
+        local lines = {}
+        for _, srcKey in ipairs(keyList) do
+          table.insert(lines, srcKey .. "|" .. tostring(wordDict[srcKey]))
+        end
+        local f = io.open(expPath, "w")
+        if f then
+          f:write(table.concat(lines, "\n") .. "\n")
+          f:close()
+          pcall(function() service.copy(expPath) end)
+          service.speak(t("Dictionary exported to Downloads folder"))
+        else
+          service.speak(t("Failed to export file"))
+        end
+      end, 1),
+      btn(t("Import"), "#0284C7", function()
+        vibrate()
+        local impPath = tostring(dataDir or "") .. "word_dictionary_export.txt"
+        local f = io.open(impPath, "r")
+        if not f and pluginDir and pluginDir ~= "" then
+          f = io.open(tostring(pluginDir) .. "word_dictionary_export.txt", "r")
+        end
+        if not f then
+          service.speak(t("Dictionary import file not found"))
+          return
+        end
+        local importedCount = 0
+        for line in f:lines() do
+          local cleaned = trim(line)
+          if cleaned ~= "" then
+            local s, r = cleaned:match("^(.-)%s*|%s*(.+)$")
+            if not s then s, r = cleaned:match("^(.-)%s*%-%>%s*(.+)$") end
+            if not s then s, r = cleaned:match("^(.-)%s*=%s*(.+)$") end
+            s = trim(s or "")
+            r = trim(r or "")
+            if s ~= "" and r ~= "" then
+              wordDict[s] = r
+              importedCount = importedCount + 1
+            end
+          end
+        end
+        f:close()
+        if importedCount > 0 then
+          saveWordDictionary()
+          service.speak(t("Word dictionary imported") .. " (" .. tostring(importedCount) .. ")")
+          if wordDictDlg then pcall(function() wordDictDlg.dismiss() end) end
+          showWordDictionaryDialog()
+        else
+          service.speak(t("No valid words found in import file"))
+        end
+      end, 1),
     },
     {
       LinearLayout,

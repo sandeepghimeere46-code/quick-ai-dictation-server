@@ -164,7 +164,7 @@ function showChatDialog()
   actionRow1[3] = btn(t("Copy response to Jieshuo clipboard "), "#2196F3", function()
     local latest = trim(tostring(lastChatReply or ""))
     if latest ~= "" then
-      service.copy(latest)
+      pcall(function() service.copy(latest) end)
       speak(t("Copied response to jieshuo clipboard."))
     end
   end, 1)

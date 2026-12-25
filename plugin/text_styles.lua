@@ -646,6 +646,8 @@ local function showEditPresetDialog(presetsList, index)
       makeSwitchItem("edit_preset_translate_sw", "Translate result text", target.translateText == true),
       makeSwitchItem("edit_preset_ai_sw", "Use AI mode", target.useAIMode ~= false),
       makeSwitchItem("edit_preset_emoji_sw", "Add Emojis to the result text", target.addEmoji == true),
+      makeSwitchItem("edit_preset_spoken_cmd_sw", "Convert spoken formatting commands (new line, new paragraph)", target.spokenCommands == true),
+      makeSwitchItem("edit_preset_preview_sw", "Show Preview", target.showPreview == true),
       {
         LinearLayout,
         orientation = LinearLayout.HORIZONTAL,
@@ -665,6 +667,12 @@ local function showEditPresetDialog(presetsList, index)
           target.translateText = edit_preset_translate_sw and edit_preset_translate_sw.isChecked() or false
           target.useAIMode = edit_preset_ai_sw and (edit_preset_ai_sw.isChecked() ~= false) or false
           target.addEmoji = edit_preset_emoji_sw and edit_preset_emoji_sw.isChecked() or false
+          if edit_preset_spoken_cmd_sw then
+            target.spokenCommands = (edit_preset_spoken_cmd_sw.isChecked() == true)
+          end
+          if edit_preset_preview_sw then
+            target.showPreview = (edit_preset_preview_sw.isChecked() == true)
+          end
           saveWorkflowPresets(presetsList)
           if presetEditDlg then
             pcall(function() presetEditDlg.dismiss() end)
@@ -753,6 +761,11 @@ function showPresetsDialog()
           customStylePrompt = settings.customStylePrompt or "",
           useAIMode = settings.useAIMode ~= false,
           addEmoji = settings.addEmoji == true,
+          rewriteDepth = (type(normalizeRewriteDepth) == "function" and normalizeRewriteDepth(settings.rewriteDepth)) or settings.rewriteDepth or "balanced",
+          spokenCommands = (settings.spokenCommands == true),
+          voiceInsertMode = settings.voiceInsertMode or "insert_without_clearing",
+          enhanceInsertMode = settings.enhanceInsertMode or "clear_and_insert",
+          showPreview = (settings.showPreview == true),
         }
         local updated = { entry }
         for _, item in ipairs(presets) do
@@ -847,6 +860,26 @@ function showPresetsDialog()
                 save("use_ai_mode", settings.useAIMode)
                 settings.addEmoji = (picked.addEmoji == true)
                 save("add_emoji", settings.addEmoji)
+                if picked.rewriteDepth ~= nil then
+                  settings.rewriteDepth = (type(normalizeRewriteDepth) == "function" and normalizeRewriteDepth(picked.rewriteDepth)) or tostring(picked.rewriteDepth)
+                  save("rewrite_depth", settings.rewriteDepth)
+                end
+                if picked.spokenCommands ~= nil then
+                  settings.spokenCommands = (picked.spokenCommands == true)
+                  save("spoken_commands", settings.spokenCommands)
+                end
+                if picked.voiceInsertMode == "clear_and_insert" or picked.voiceInsertMode == "insert_without_clearing" then
+                  settings.voiceInsertMode = picked.voiceInsertMode
+                  save("voice_insert_mode", settings.voiceInsertMode)
+                end
+                if picked.enhanceInsertMode == "clear_and_insert" or picked.enhanceInsertMode == "insert_without_clearing" then
+                  settings.enhanceInsertMode = picked.enhanceInsertMode
+                  save("enhance_insert_mode", settings.enhanceInsertMode)
+                end
+                if picked.showPreview ~= nil then
+                  settings.showPreview = (picked.showPreview == true)
+                  save("show_preview", settings.showPreview)
+                end
                 recordRecentTextStyle(settings.selectedMode)
                 if type(updateTTS) == "function" then
                   updateTTS()

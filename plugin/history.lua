@@ -41,15 +41,30 @@ function loadDictationHistory()
   local items = {}
   for _, entry in ipairs(dec) do
     if type(entry) == "table" and trim(entry.outputText or "") ~= "" then
+      entry.pinned = (entry.pinned == true)
       table.insert(items, entry)
     end
   end
-  return items
+  local ordered = {}
+  for _, entry in ipairs(items) do
+    if entry.pinned then table.insert(ordered, entry) end
+  end
+  for _, entry in ipairs(items) do
+    if not entry.pinned then table.insert(ordered, entry) end
+  end
+  return ordered
 end
 
 function saveDictationHistoryList(list)
+  local ordered = {}
+  for _, entry in ipairs(list or {}) do
+    if type(entry) == "table" and entry.pinned == true then table.insert(ordered, entry) end
+  end
+  for _, entry in ipairs(list or {}) do
+    if type(entry) == "table" and entry.pinned ~= true then table.insert(ordered, entry) end
+  end
   local primary, fallback = getHistoryFilePath(true)
-  local okEnc, encoded = pcall(cjson.encode, list or {})
+  local okEnc, encoded = pcall(cjson.encode, ordered)
   if not okEnc or not encoded then
     return false
   end
@@ -89,30 +104,55 @@ function recordDictationHistory(rawText, outputText, styleId, translated)
     styleId = normStyle,
     translated = (translated == true),
   }
-  table.insert(items, 1, newEntry)
+  local insertAt = 1
+  for i, e in ipairs(items) do
+    if e.pinned then insertAt = i + 1 end
+  end
+  table.insert(items, insertAt, newEntry)
   while #items > MAX_DICTATION_HISTORY do
-    table.remove(items)
+    local removed = false
+    for idx = #items, 1, -1 do
+      if not items[idx].pinned then
+        table.remove(items, idx)
+        removed = true
+        break
+      end
+    end
+    if not removed then
+      break
+    end
   end
   saveDictationHistoryList(items)
 end
 
 local function insertHistoryTextSafely(txt, spokenConfirm)
-  local okNode, ed = pcall(function() return service.getEditText() end)
-  if okNode and ed then
-    local okIns = pcall(function()
-      service.insert(ed, txt)
-    end)
-    if okIns then
-      service.speak(spokenConfirm or t("Text inserted"))
-      if type(speakText) == "function" then
-        speakText(txt)
-      end
-      return true
+  local function doInsert()
+    local ed = (type(getEditTextSafe) == "function" and getEditTextSafe()) or nil
+    if not ed then
+      local okNode, directEd = pcall(function() return service.getEditText() end)
+      if okNode then ed = directEd end
     end
+    if ed then
+      local okIns = pcall(function()
+        service.insert(ed, txt)
+      end)
+      if okIns then
+        service.speak(spokenConfirm or t("Text inserted"))
+        if type(speakText) == "function" then
+          speakText(txt)
+        end
+        return true
+      end
+    end
+    pcall(function() service.copy(txt) end)
+    service.speak(t("Text copied to clipboard because text box is not available"))
+    return false
   end
-  pcall(function() service.copy(txt) end)
-  service.speak(t("Text copied to clipboard because text box is not available"))
-  return false
+  if type(task) == "function" then
+    task(120, doInsert)
+    return true
+  end
+  return doInsert()
 end
 
 function showHistoryDialog()
@@ -127,7 +167,8 @@ function showHistoryDialog()
     if #preview > 60 then
       preview = preview:sub(1, 60) .. "..."
     end
-    return idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview
+    local pinTag = item.pinned and ("[" .. t("Pinned") .. "] ") or ""
+    return pinTag .. idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview
   end
 
   local rows = {}
@@ -379,6 +420,14 @@ function showHistoryDialog()
                   if type(showAddWordDialog) == "function" then
                     showAddWordDialog(item.rawText, item.outputText)
                   end
+                end),
+                btn(item.pinned and t("Unpin") or t("Pin to Top"), "#D97706", function()
+                  vibrate()
+                  item.pinned = not (item.pinned == true)
+                  saveDictationHistoryList(items)
+                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
+                  service.speak(item.pinned and t("Pinned to top") or t("Unpinned"))
+                  showHistoryDialog()
                 end),
                 btn(t("Delete"), "#DC2626", function()
                   vibrate()
