@@ -240,6 +240,7 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
   local activeManifest = prefetchedManifest
   local localVer = getLocalVersionName()
   local localCode = getLocalVersionCode()
+  local renderManifest
 
   local layout = {
     ScrollView,
@@ -280,7 +281,7 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
         layout_height = "wrap_content",
         textColor = "#F8FAFC",
         backgroundColor = "#1E293B",
-        textSize = "14sp",
+        textSize = 14,
         padding = "12dp",
         singleLine = false,
         maxLines = 60,
@@ -375,34 +376,24 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
         end)
         service.speak(t("Checking for updates..."))
         fetchUpdateManifest(function(ok, dec, err)
-          pcall(function()
-            if ok and dec then
-              activeManifest = dec
-              local rCode = tonumber(dec.version_code) or 0
-              local rVer = tostring(dec.version or rCode)
-              local notes = formatWhatsNewMultiline(dec.whats_new)
-              if updater_whats_new_text then updater_whats_new_text.setText(notes) end
-              if rCode > getLocalVersionCode() then
-                if updater_status_text then
-                  updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
-                end
-                if updater_install_btn then
-                  updater_install_btn.setText(t("Update Now") .. " (v" .. rVer .. ")")
-                  updater_install_btn.setVisibility(View.VISIBLE)
-                end
-                service.speak(t("Update available") .. " v" .. rVer)
-              else
-                if updater_status_text then
-                  updater_status_text.setText(t("You are on the latest version") .. " (v" .. localVer .. ")")
-                end
-                if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-                service.speak(t("You are already on the latest version."))
-              end
+          if ok and dec then
+            activeManifest = dec
+            localVer = getLocalVersionName()
+            localCode = getLocalVersionCode()
+            renderManifest(dec)
+            local rCode = tonumber(dec.version_code) or 0
+            local rVer = tostring(dec.version or rCode)
+            if rCode > localCode then
+              service.speak(t("Update available") .. " v" .. rVer)
             else
-              if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
-              service.speak(t("Failed to check for updates"))
+              service.speak(t("You are already on the latest version."))
             end
-          end)
+          else
+            pcall(function()
+              if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
+            end)
+            service.speak(t("Failed to check for updates"))
+          end
         end)
       end),
       makeSwitchItem("auto_check_updates_switch", "Auto-check for updates on startup", settings.autoCheckUpdates),
@@ -420,7 +411,7 @@ function showUpdateAndWhatsNewDialog(prefetchedManifest)
     bindSettingSwitch(auto_check_updates_switch, "autoCheckUpdates", "auto_check_updates", "Automatic update check has been enabled", "Automatic update check has been disabled")
   end
 
-  local function renderManifest(dec)
+  renderManifest = function(dec)
     local rCode = tonumber(dec.version_code) or 0
     local rVer = tostring(dec.version or rCode)
     local notes = formatWhatsNewMultiline(dec.whats_new)

@@ -1203,6 +1203,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
   local didTranslate = (meta.translated == true)
   local usedAI = (meta.usedAI == true)
   local isPreviewClosed = false
+  local transformSeq = 0
 
   local function runInPreviewTransform(transformType)
     local curTxt = trim((preview_edit_input and tostring(preview_edit_input.getText() or "")) or previewText)
@@ -1214,6 +1215,8 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
       service.speak(t("Speech error: Network error"))
       return
     end
+    transformSeq = transformSeq + 1
+    local mySeq = transformSeq
     local personaRule = (type(getGlobalAIPersonaInstruction) == "function" and getGlobalAIPersonaInstruction()) or ""
     local noMd = "Use plain text ONLY. NEVER use Markdown formatting, asterisks (*), double asterisks (**), hashtags (#), bullet points, or backticks.\n"
     local promptText
@@ -1234,7 +1237,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         .. curTxt
     end
     requestUnifiedAI(promptText, function(replyText)
-      if isPreviewClosed then return end
+      if isPreviewClosed or mySeq ~= transformSeq then return end
       local cleaned = fixPunct(filterAIResponse(replyText) or "")
       if trim(cleaned) ~= "" then
         previewText = cleaned
@@ -1253,6 +1256,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         service.speak(cleaned)
       end
     end, function(code, errMsg)
+      if isPreviewClosed or mySeq ~= transformSeq then return end
       local detail = trim(tostring(errMsg or ""))
       if detail ~= "" then
         service.speak(t("Error! Please try again.") .. " (" .. detail .. ")")
@@ -1346,6 +1350,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
             return
           end
           isPreviewClosed = true
+          transformSeq = transformSeq + 1
           if previewDlg then
             pcall(function() previewDlg.dismiss() end)
             previewDlg = nil
@@ -1365,6 +1370,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         btn(t("REDICTATE"), "#0284C7", function()
           vibrate()
           isPreviewClosed = true
+          transformSeq = transformSeq + 1
           if previewDlg then
             pcall(function() previewDlg.dismiss() end)
             previewDlg = nil
@@ -1386,6 +1392,7 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
         btn(t("CANCEL"), "#DC2626", function()
           vibrate()
           isPreviewClosed = true
+          transformSeq = transformSeq + 1
           if previewDlg then
             pcall(function() previewDlg.dismiss() end)
             previewDlg = nil
@@ -1398,6 +1405,19 @@ function showTranscriptionPreviewDialog(initialText, targetNode, clearFirst, met
   }
 
   previewDlg = dlgCreate(t("Transcription Preview"), layout)
+  pcall(function()
+    if previewDlg and previewDlg.setOnDismissListener then
+      previewDlg.setOnDismissListener(luajava.createProxy("android.content.DialogInterface$OnDismissListener", {
+        onDismiss = function()
+          if not isPreviewClosed then
+            isPreviewClosed = true
+            transformSeq = transformSeq + 1
+            releaseWakeLockSafe()
+          end
+        end,
+      }))
+    end
+  end)
   pcall(function()
     if preview_edit_input and preview_edit_input.addTextChangedListener then
       preview_edit_input.addTextChangedListener({
@@ -1593,9 +1613,10 @@ function applySpokenCommands(text)
     local rightRaw = out:sub(bestE + 1):gsub("^[ \t]+", "")
     local leftKept = ""
     if bestMode == "clause" then
-      local lastBoundary = leftRaw:match("^.*()[%.!%?\n]")
+      local leftForClause = leftRaw:gsub("[ \t]*[%.!%?]+$", "")
+      local lastBoundary = leftForClause:match("^.*()[%.!%?\n]")
       if lastBoundary then
-        leftKept = leftRaw:sub(1, lastBoundary)
+        leftKept = leftForClause:sub(1, lastBoundary)
       else
         leftKept = ""
       end
@@ -2216,6 +2237,10 @@ function getClipboardTextSafe()
 end
 
 function enhanceOrTranslateClipboard(translateMode)
+  if translateMode and not settings.useAIMode then
+    service.speak(t("AI mode has been disabled"))
+    return false
+  end
   local clipTxt = trim(getClipboardTextSafe())
   if clipTxt == "" then
     service.speak(t("Clipboard is empty"))
@@ -5129,6 +5154,7 @@ function showWordDictionaryDialog()
           if cleaned ~= "" then
             local s, r = cleaned:match("^(.-)%s*|%s*(.+)$")
             if not s then s, r = cleaned:match("^(.-)%s*%-%>%s*(.+)$") end
+            if not s then s, r = cleaned:match("^(.-)%s*→%s*(.+)$") end
             if not s then s, r = cleaned:match("^(.-)%s*=%s*(.+)$") end
             s = trim(s or "")
             r = trim(r or "")
@@ -5203,6 +5229,7 @@ function showWordDictionaryDialog()
     },
   })
   local visibleEntries = entries
+  local visibleKeys = keyList
   if #entries > 0 then
     word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, entries))
     pcall(function()
@@ -5211,12 +5238,15 @@ function showWordDictionaryDialog()
           onTextChanged = function(seqText)
             local q = trim(tostring(seqText or "")):lower()
             local filtered = {}
-            for _, row in ipairs(entries) do
+            local filteredKeys = {}
+            for idx, row in ipairs(entries) do
               if q == "" or row:lower():find(q, 1, true) then
                 table.insert(filtered, row)
+                table.insert(filteredKeys, keyList[idx])
               end
             end
             visibleEntries = filtered
+            visibleKeys = filteredKeys
             word_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filtered))
           end,
         })
@@ -5226,7 +5256,7 @@ function showWordDictionaryDialog()
       onItemClick = function(_, _, position, _)
         local rowStr = visibleEntries[position + 1]
         if not rowStr then return end
-        local keyWord = rowStr:match("(.+) →")
+        local keyWord = visibleKeys[position + 1] or rowStr:match("^(.-) →")
         if keyWord then
           if wordActionDlg then pcall(function() wordActionDlg.dismiss() end); wordActionDlg = nil end
           wordActionDlg = dlgCreate(keyWord, {
@@ -5505,6 +5535,7 @@ function showVoiceSnippetsDialog()
           if cleaned ~= "" then
             local s, r = cleaned:match("^(.-)%s*|%s*(.+)$")
             if not s then s, r = cleaned:match("^(.-)%s*%-%>%s*(.+)$") end
+            if not s then s, r = cleaned:match("^(.-)%s*→%s*(.+)$") end
             s = trim(s or "")
             r = trim((r or ""):gsub("\\n", "\n"))
             if s ~= "" and r ~= "" then
@@ -5582,6 +5613,7 @@ function showVoiceSnippetsDialog()
   })
 
   local visibleEntries = entries
+  local visibleKeys = keyList
   if #entries > 0 then
     snippet_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, entries))
     pcall(function()
@@ -5590,12 +5622,15 @@ function showVoiceSnippetsDialog()
           onTextChanged = function(seqText)
             local q = trim(tostring(seqText or "")):lower()
             local filtered = {}
-            for _, row in ipairs(entries) do
+            local filteredKeys = {}
+            for idx, row in ipairs(entries) do
               if q == "" or row:lower():find(q, 1, true) then
                 table.insert(filtered, row)
+                table.insert(filteredKeys, keyList[idx])
               end
             end
             visibleEntries = filtered
+            visibleKeys = filteredKeys
             snippet_list_view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, filtered))
           end,
         })
@@ -5605,7 +5640,7 @@ function showVoiceSnippetsDialog()
       onItemClick = function(_, _, position, _)
         local rowStr = visibleEntries[position + 1]
         if not rowStr then return end
-        local trigKey = rowStr:match("^(.+) → ")
+        local trigKey = visibleKeys[position + 1] or rowStr:match("^(.-) → ")
         if trigKey then
           if snippetActionDlg then pcall(function() snippetActionDlg.dismiss() end); snippetActionDlg = nil end
           snippetActionDlg = dlgCreate(trigKey, {

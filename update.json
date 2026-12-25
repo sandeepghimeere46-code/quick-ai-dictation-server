@@ -151,8 +151,8 @@
     {
       "path": "main.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/main.lua",
-      "sha256": "f5f8727b1bbcaad4360dc3ec697c672481ca28f9b56fefaf7e0417d95d1c7976",
-      "size": 214078
+      "sha256": "1c061726a4018e40fad1c22873455da6c64d33f3455e5b1b82d3d5bef579c6e0",
+      "size": 215547
     },
     {
       "path": "text_styles.lua",
@@ -163,8 +163,8 @@
     {
       "path": "updater.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/updater.lua",
-      "sha256": "db18073a31fa57ee7a15dbd574eb87b67b153d07c4fa69cf23f7fd011bcf4235",
-      "size": 16339
+      "sha256": "bd836926c01b793174f9b00556d2e091b4229db82cb0cb40b2d377db81b6426f",
+      "size": 15603
     }
   ]
 }
