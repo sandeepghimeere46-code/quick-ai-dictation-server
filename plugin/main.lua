@@ -245,6 +245,7 @@ settings = {
   privacyShield = prefs.getBoolean("privacy_shield", false),
   shortReplyVerbatim = prefs.getBoolean("short_reply_verbatim", false),
   multilingualPreserve = prefs.getBoolean("multilingual_preserve", false),
+  welcomeCompleted = prefs.getBoolean("welcome_completed", false),
 }
 
 local oc = settings.openingConfiguration
@@ -297,6 +298,7 @@ local function releaseWakeLockSafe()
 end
 
 local function loadTranslationStrings()
+reloadTranslationStrings = loadTranslationStrings
   local transDir = pluginDir .. "Translation strings/"
   local uiName = tostring(settings.currentUILang or "English")
   if uiName == "pigeon (nigeria)" then
@@ -314,6 +316,7 @@ local function loadTranslationStrings()
 end
 
 loadTranslationStrings()
+reloadTranslationStrings = loadTranslationStrings
 
 function stripMarkdownSymbols(text)
   if not text or text == "" then
@@ -340,6 +343,7 @@ dofile(pluginDir .. "text_styles.lua")
 dofile(pluginDir .. "app_rules.lua")
 dofile(pluginDir .. "history.lua")
 dofile(pluginDir .. "updater.lua")
+dofile(pluginDir .. "help.lua")
 
 settings.selectedMode = normalizeTextStyle(settings.selectedMode)
 settings.rewriteDepth = normalizeRewriteDepth(settings.rewriteDepth)
@@ -367,6 +371,7 @@ end
 function setUILanguage(arg)
   settings.currentUILang = arg
   loadTranslationStrings()
+reloadTranslationStrings = loadTranslationStrings
   save("selected_ui_language", arg)
 end
 
@@ -2940,6 +2945,7 @@ local ACTION_MENU_DEFAULTS = {
   { id = "history", labelKey = "Dictation History & Undo", defaultLabel = "Dictation History & Undo", color = "#B45309" },
   { id = "undo_last", labelKey = "Undo Last Dictation", defaultLabel = "Undo Last Dictation", color = "#DC2626" },
   { id = "check_updates", labelKey = "Check for Updates & What's New", defaultLabel = "Check for Updates & What's New", color = "#0369A1" },
+  { id = "help_guide", labelKey = "Help & Guide", defaultLabel = "Help & Guide", color = "#0284C7" },
   { id = "settings", labelKey = "Settings", defaultLabel = "Settings", color = "#FF9800" },
   { id = "chat_ai", labelKey = "Chat with AI", defaultLabel = "Chat with AI", color = "#9C27B0" },
 }
@@ -3119,6 +3125,10 @@ local function runActionMenuItem(id)
     undoLastDictation()
   elseif id == "check_updates" then
     showUpdateAndWhatsNewDialog()
+  elseif id == "help_guide" then
+    if type(showHelpCenterDialog) == "function" then
+      showHelpCenterDialog()
+    end
   elseif id == "settings" then
     if settings.playSettingsSound then
       PlaySound("S M.mp3")
@@ -4425,6 +4435,12 @@ function showToolsBackupDialog()
         vibrate()
         showUpdateAndWhatsNewDialog()
       end),
+      btn(t("Help & Guide"), "#0369A1", function()
+        vibrate()
+        if type(showHelpCenterDialog) == "function" then
+          showHelpCenterDialog()
+        end
+      end),
       btn(t("Back"), "#475569", function()
         vibrate()
         if subSettingsDlg then subSettingsDlg.dismiss() end
@@ -4546,6 +4562,8 @@ function showSettings()
     { label = t("Preserve mixed languages naturally when enhancing") .. " -> " .. t("Language & Translation Settings"), keys = "multilingual mixed code switch preserve", open = function() showLanguageSettingsDialog() end },
     { label = t("Backup and Restore"), keys = "backup restore json export import share history", open = function() showBackupRestoreDialog() end },
     { label = t("Updates & What's New"), keys = "update updater check latest version whats new changelog download auto", open = function() showUpdateAndWhatsNewDialog() end },
+    { label = t("Help & Guide"), keys = "help guide documentation welcome manual tutorial instructions every option", open = function() if type(showHelpCenterDialog) == "function" then showHelpCenterDialog() end end },
+    { label = t("View Welcome Screen") .. " -> " .. t("Help & Guide"), keys = "welcome screen first time tour setup intro", open = function() if type(showWelcomeDialog) == "function" then showWelcomeDialog(false) end end },
     { label = t("Developers"), keys = "developer sandeep ghimeere nepal copyright telegram whatsapp email contact channel", open = function() showDevelopersDialog() end },
     { label = t("Reset Settings"), keys = "reset clear default factory settings", open = function() showConfirmationDialog() end },
   }
@@ -4800,6 +4818,12 @@ function showSettings()
         btn(t("Tools, Dictionary & Backup"), "#0284C7", function()
           vibrate()
           showToolsBackupDialog()
+        end),
+        btn(t("Help & Guide"), "#0F766E", function()
+          vibrate()
+          if type(showHelpCenterDialog) == "function" then
+            showHelpCenterDialog()
+          end
         end),
         btn(t("Developers"), "#16A34A", function()
           vibrate()
@@ -5096,6 +5120,7 @@ function restoreSettings()
   settings.privacyShield = (pickBool("privacyShield", "privacy_shield", false) == true)
   settings.shortReplyVerbatim = (pickBool("shortReplyVerbatim", "short_reply_verbatim", false) == true)
   settings.multilingualPreserve = (pickBool("multilingualPreserve", "multilingual_preserve", false) == true)
+  settings.welcomeCompleted = (pickBool("welcomeCompleted", "welcome_completed", true) == true)
   settings.enableAppStyleRules = (pickBool("enableAppStyleRules", "enable_app_style_rules", false) == true)
   settings.rewriteDepth = normalizeRewriteDepth(decoded.rewriteDepth or decoded.rewrite_depth or "balanced")
   settings.spokenCommands = (pickBool("spokenCommands", "spoken_commands", false) == true)
@@ -5175,6 +5200,7 @@ function restoreSettings()
   save("privacy_shield", settings.privacyShield)
   save("short_reply_verbatim", settings.shortReplyVerbatim)
   save("multilingual_preserve", settings.multilingualPreserve)
+  save("welcome_completed", settings.welcomeCompleted)
   save("enable_app_style_rules", settings.enableAppStyleRules)
   save("rewrite_depth", settings.rewriteDepth)
   save("spoken_commands", settings.spokenCommands)
@@ -5222,6 +5248,7 @@ function restoreSettings()
   end
   reloadAllSettingsFromPreferences()
   loadTranslationStrings()
+reloadTranslationStrings = loadTranslationStrings
   return true, t("Settings restored successfully")
 end
 
@@ -5279,6 +5306,7 @@ function reloadAllSettingsFromPreferences()
   settings.privacyShield = prefs.getBoolean("privacy_shield", false)
   settings.shortReplyVerbatim = prefs.getBoolean("short_reply_verbatim", false)
   settings.multilingualPreserve = prefs.getBoolean("multilingual_preserve", false)
+  settings.welcomeCompleted = prefs.getBoolean("welcome_completed", false)
 end
 
 function clearAllSettings()
@@ -5358,8 +5386,10 @@ function clearAllSettings()
     privacyShield = false,
     shortReplyVerbatim = false,
     multilingualPreserve = false,
+    welcomeCompleted = false,
   }
   loadTranslationStrings()
+reloadTranslationStrings = loadTranslationStrings
   updateTTS()
 end
 
@@ -6302,6 +6332,7 @@ function dismissOpenDialogs()
     backupDlg, addWordDlg, wordDictDlg, wordActionDlg, clearWordsConfirmDlg, deleteWordConfirmDlg, emojiDlg,
     insertModeDlg, previewDlg,
     snippetsDlg, snippetAddDlg, snippetActionDlg, snippetClearDlg, personaDlg, statsDlg, presetQuickDlg,
+    welcomeDlg, helpMainDlg, helpCategoryDlg, helpTopicDlg,
   }
   for _, d in ipairs(dialogs) do
     pcall(function() if d then d.dismiss() end end)
@@ -6390,6 +6421,14 @@ if _G.__QAD_RESTART_TO_SETTINGS then
 end
 
 initTTS()
+if not settings.welcomeCompleted and type(showWelcomeDialog) == "function" then
+  vibrate()
+  if settings.playSettingsSound then
+    PlaySound("S M.mp3")
+  end
+  showWelcomeDialog(true)
+  return true
+end
 local openAction = checkOpeningConfiguration()
 if openAction == "settings_no_ticker" then
   openSettingsWithFeedback()

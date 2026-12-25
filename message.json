@@ -1,6 +1,8 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.5",
+  "version": "2.6",
   "updated_at": "2026-12-25",
-  "message": "Quick AI Dictation v2.5 is now live! New: Privacy Shield masking, Spoken AI Instruction, Proofread Text Box, Contextual Smart Reply, Preview Style/Undo/Copy, SHA-256 update verification, Short-Reply Verbatim mode, Multilingual preservation, Today+All-Time stats export, and preset-linked App Rules."
+  "message": "Welcome to Quick AI Dictation v2.6! This update introduces a First-Time Welcome Screen and a complete A-to-Z Help & Guide covering all 46 features with voice readback, live search, and 1-tap Open Setting jumps across 17 languages.",
+  "title": "Quick AI Dictation v2.6 Released",
+  "version_code": 17
 }
