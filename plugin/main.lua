@@ -57,12 +57,14 @@ function getPrefString(key, defaultVal)
 end
 
 function save(key, value)
-  if type(value) == "boolean" then
-    prefsEditor.putBoolean(key, value)
-  else
-    prefsEditor.putString(key, tostring(value))
-  end
-  prefsEditor.apply()
+  pcall(function()
+    if type(value) == "boolean" then
+      prefsEditor.putBoolean(key, value)
+    else
+      prefsEditor.putString(key, tostring(value))
+    end
+    prefsEditor.apply()
+  end)
 end
 
 function trim(arg)
@@ -1562,23 +1564,25 @@ function enhanceResult(arg, noProcess, meta)
   releaseWakeLockSafe()
 end
 
-function applyWordDictionary(arg)
-  if not arg or arg == "" then
+local function replaceWholeTerms(arg, termMap)
+  if not arg or arg == "" or type(termMap) ~= "table" then
     return arg
   end
   local keys = {}
-  for srcWord, _ in pairs(wordDict) do
-    if trim(srcWord) ~= "" then
-      table.insert(keys, srcWord)
+  for srcTerm, replVal in pairs(termMap) do
+    if trim(srcTerm) ~= "" and type(replVal) == "string" then
+      table.insert(keys, srcTerm)
     end
   end
+  if #keys == 0 then
+    return arg
+  end
   table.sort(keys, function(a, b) return #a > #b end)
-
-  for _, srcWord in ipairs(keys) do
-    local replWord = wordDict[srcWord]
-    local lowerSrc = srcWord:lower()
-    local needLeftBoundary = srcWord:sub(1, 1):match("[%w_]") ~= nil
-    local needRightBoundary = srcWord:sub(-1):match("[%w_]") ~= nil
+  for _, srcTerm in ipairs(keys) do
+    local replTerm = termMap[srcTerm]
+    local lowerSrc = srcTerm:lower()
+    local needLeftBoundary = srcTerm:sub(1, 1):match("[%w_]") ~= nil
+    local needRightBoundary = srcTerm:sub(-1):match("[%w_]") ~= nil
     local lowerText = arg:lower()
     local pos = 1
     while true do
@@ -1589,15 +1593,19 @@ function applyWordDictionary(arg)
       local leftOk = (not needLeftBoundary) or (s == 1) or (arg:sub(s - 1, s - 1):match("[%w_]") == nil)
       local rightOk = (not needRightBoundary) or (e == #arg) or (arg:sub(e + 1, e + 1):match("[%w_]") == nil)
       if leftOk and rightOk then
-        arg = arg:sub(1, s - 1) .. replWord .. arg:sub(e + 1)
+        arg = arg:sub(1, s - 1) .. replTerm .. arg:sub(e + 1)
         lowerText = arg:lower()
-        pos = s + #replWord
+        pos = s + #replTerm
       else
         pos = e + 1
       end
     end
   end
   return arg
+end
+
+function applyWordDictionary(arg)
+  return replaceWholeTerms(arg, wordDict)
 end
 
 function applySpokenCommands(text)
@@ -1768,23 +1776,23 @@ function maskSensitiveText(text, tagSuffix)
   out = out:gsub("[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+%.[A-Za-z0-9-.]+", function(m)
     return alloc("email", m)
   end)
-  out = out:gsub("%+[%d][%d%-%s%(%)]+%d", function(m)
+  out = out:gsub("%+[%d][%d%- %(%)]+%d", function(m)
     local digits = m:gsub("%D", "")
     if #digits >= 7 and #digits <= 16 then
       return alloc("phone", m)
     end
     return m
   end)
-  out = out:gsub("(%f[%a][Oo][Tt][Pp]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+  out = out:gsub("(%f[%a][Oo][Tt][Pp]%f[%A][ :%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
     return prefix .. alloc("otp", code)
   end)
-  out = out:gsub("(%f[%a][Cc][Oo][Dd][Ee]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+  out = out:gsub("(%f[%a][Cc][Oo][Dd][Ee]%f[%A][ :%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
     return prefix .. alloc("otp", code)
   end)
-  out = out:gsub("(%f[%a][Pp][Ii][Nn]%f[%A][%s:%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
+  out = out:gsub("(%f[%a][Pp][Ii][Nn]%f[%A][ :%-]*)(%d%d%d%d%d?%d?%d?%d?)", function(prefix, code)
     return prefix .. alloc("otp", code)
   end)
-  out = out:gsub("%f[%d]%d[%d%s%-]+%d%f[%D]", function(m)
+  out = out:gsub("%f[%d]%d[%d %-]+%d%f[%D]", function(m)
     local digits = m:gsub("%D", "")
     if #digits >= 10 and #digits <= 19 then
       return alloc("num", m)
@@ -1799,7 +1807,13 @@ function unmaskSensitiveText(text, tokenMap)
   if out == "" or type(tokenMap) ~= "table" then
     return out
   end
-  for tok, orig in pairs(tokenMap) do
+  local toks = {}
+  for tok, _ in pairs(tokenMap) do
+    table.insert(toks, tok)
+  end
+  table.sort(toks, function(a, b) return #a > #b end)
+  for _, tok in ipairs(toks) do
+    local orig = tokenMap[tok]
     local escaped = tok:gsub("(%W)", "%%%1")
     out = out:gsub(escaped, function() return orig end)
   end
@@ -1847,37 +1861,7 @@ function applyVoiceSnippets(arg)
   if not arg or arg == "" then
     return arg
   end
-  local snippets = loadVoiceSnippets()
-  local triggers = {}
-  for trig, _ in pairs(snippets) do
-    table.insert(triggers, trig)
-  end
-  if #triggers == 0 then
-    return arg
-  end
-  table.sort(triggers, function(a, b) return #a > #b end)
-  for _, trig in ipairs(triggers) do
-    local expText = snippets[trig]
-    local lowerTrig = trig:lower()
-    local needLeftBoundary = trig:sub(1, 1):match("[%w_]") ~= nil
-    local needRightBoundary = trig:sub(-1):match("[%w_]") ~= nil
-    local lowerText = arg:lower()
-    local pos = 1
-    while true do
-      local s, e = lowerText:find(lowerTrig, pos, true)
-      if not s then break end
-      local leftOk = (not needLeftBoundary) or (s == 1) or (arg:sub(s - 1, s - 1):match("[%w_]") == nil)
-      local rightOk = (not needRightBoundary) or (e == #arg) or (arg:sub(e + 1, e + 1):match("[%w_]") == nil)
-      if leftOk and rightOk then
-        arg = arg:sub(1, s - 1) .. expText .. arg:sub(e + 1)
-        lowerText = arg:lower()
-        pos = s + #expText
-      else
-        pos = e + 1
-      end
-    end
-  end
-  return arg
+  return replaceWholeTerms(arg, loadVoiceSnippets())
 end
 
 function loadDictationStats()
@@ -2019,13 +2003,9 @@ function processTextWithAI(inputText, contextText, targetLang, opts)
   local activeStyleId = (opts.styleOverride and normalizeTextStyle(opts.styleOverride))
     or (type(resolveEffectiveTextStyle) == "function" and resolveEffectiveTextStyle(detectedPkg))
     or normalizeTextStyle(settings.selectedMode)
-  if wordCount == 1 and activeStyleId == "normal" and not effectiveTranslate then
-    local ed = opts.targetNode or getEditTextSafe()
-    opts.usedAI = false
-    finishAndDeliverText(ed, processed, rawOriginal, activeStyleId, false, resolvedClearFirst, opts, true)
-    return
-  end
-  if settings.shortReplyVerbatim and wordCount <= 4 and not effectiveTranslate and not opts.isTextBoxEnhance and not opts.clipboardOnly and activeStyleId == "normal" then
+  local skipAIForShort = (activeStyleId == "normal" and not effectiveTranslate)
+    and (wordCount == 1 or (settings.shortReplyVerbatim and wordCount <= 4 and not opts.isTextBoxEnhance and not opts.clipboardOnly))
+  if skipAIForShort then
     local ed = opts.targetNode or getEditTextSafe()
     opts.usedAI = false
     finishAndDeliverText(ed, processed, rawOriginal, activeStyleId, false, resolvedClearFirst, opts, true)
@@ -4659,7 +4639,7 @@ function showSettings()
         layout_height = "wrap_content",
         textColor = "#F8FAFC",
         backgroundColor = "#1E293B",
-        textSize = "14sp",
+        textSize = 14,
         padding = "12dp",
         singleLine = false,
         maxLines = 40,
@@ -4801,19 +4781,19 @@ function showSettings()
         orientation = LinearLayout.VERTICAL,
         layout_width = "fill",
         layout_height = "wrap_content",
-        btn(t("General Settings") .. " (" .. (settings.showPreview and (t("Show Preview") .. ", ") or "") .. (settings.useContinuousVoiceDictation and t("Continuous") or t("Single")) .. ")", "#2563EB", function()
+        btn(t("General Settings"), "#2563EB", function()
           vibrate()
           showGeneralSettingsDialog()
         end),
-        btn(t("Language & Translation Settings") .. " (" .. tostring(settings.selectedLanguage) .. (settings.translateText and (" -> " .. tostring(settings.selectedTargetLanguage)) or "") .. ")", "#0D9488", function()
+        btn(t("Language & Translation Settings"), "#0D9488", function()
           vibrate()
           showLanguageSettingsDialog()
         end),
-        btn(t("AI & Model Settings") .. " (" .. (settings.useAIMode and getTextStyleDisplayLabel(settings.selectedMode) or t("Off")) .. ")", "#7C3AED", function()
+        btn(t("AI & Model Settings"), "#7C3AED", function()
           vibrate()
           showAISettingsDialog()
         end),
-        btn(t("Feedback, Sound & UI Settings") .. " (" .. tostring(settings.currentUILang) .. ", " .. string.format("%.2gx", tonumber(settings.ttsSpeechRate) or 1.0) .. ")", "#D97706", function()
+        btn(t("Feedback, Sound & UI Settings"), "#D97706", function()
           vibrate()
           showFeedbackUISettingsDialog()
         end),
@@ -6293,7 +6273,7 @@ function showConfirmationDialog()
         layout_height = "wrap_content",
         textColor = "#FFFFFF",
         textSize = 12,
-        padding = 10,
+        padding = "10dp",
       },
       btn(t("Yes"), "#4CAF50", function()
         vibrate()
@@ -6391,43 +6371,38 @@ function safeChatDialog()
   end
 end
 
-if _G.__QAD_RESTART_TO_SETTINGS then
-  _G.__QAD_RESTART_TO_SETTINGS = nil
-  initTTS()
+local function openSettingsWithFeedback(playSoundOnly)
+  if not playSoundOnly then
+    vibrate()
+  end
   if settings.playSettingsSound then
     PlaySound("S M.mp3")
   end
-  service.postSpeak(200, t("Quick AI Dictation restarted"))
   showSettings()
+end
+
+if _G.__QAD_RESTART_TO_SETTINGS then
+  _G.__QAD_RESTART_TO_SETTINGS = nil
+  initTTS()
+  openSettingsWithFeedback(true)
+  service.postSpeak(200, t("Quick AI Dictation restarted"))
   return true
 end
 
 initTTS()
 local openAction = checkOpeningConfiguration()
 if openAction == "settings_no_ticker" then
-  vibrate()
-  if settings.playSettingsSound then
-    PlaySound("S M.mp3")
-  end
-  showSettings()
+  openSettingsWithFeedback()
 elseif openAction == "settings_immediate" then
   if tapTicker then
     tapTicker.stop()
     tapTicker = nil
   end
-  vibrate()
-  if settings.playSettingsSound then
-    PlaySound("S M.mp3")
-  end
-  showSettings()
+  openSettingsWithFeedback()
 elseif openAction == "settings" then
   if tapTicker then
     tapTicker.stop()
-    vibrate()
-    if settings.playSettingsSound then
-      PlaySound("S M.mp3")
-    end
-    showSettings()
+    openSettingsWithFeedback()
     tapTicker = nil
     return true
   end
@@ -6440,11 +6415,7 @@ elseif openAction == "settings" then
     end
   end
   tapTicker.start()
-  vibrate()
-  if settings.playSettingsSound then
-    PlaySound("S M.mp3")
-  end
-  showSettings()
+  openSettingsWithFeedback()
 elseif openAction == "app" then
   if tapTicker then
     tapTicker.stop()

@@ -112,10 +112,6 @@ local function findMatchingAppRule(pkgName)
   return nil
 end
 
-function resolveEffectiveAppRule(pkgName)
-  return findMatchingAppRule(pkgName)
-end
-
 function resolveEffectiveAppPreset(pkgName)
   local rule = findMatchingAppRule(pkgName)
   if not rule or trim(tostring(rule.presetName or "")) == "" then
@@ -458,6 +454,14 @@ function showAppStyleRulesDialog()
         onItemSelected = function(_, _, pos, _)
           if pos >= 1 and savedPresets[pos] then
             pendingPresetName = tostring(savedPresets[pos].name or "")
+            if savedPresets[pos].selectedMode then
+              pendingStyleId = normalizeTextStyle(savedPresets[pos].selectedMode)
+              pcall(function()
+                if app_rule_pick_style_btn then
+                  app_rule_pick_style_btn.setText(t("Style") .. ": " .. getTextStyleDisplayLabel(pendingStyleId))
+                end
+              end)
+            end
           else
             pendingPresetName = ""
           end
