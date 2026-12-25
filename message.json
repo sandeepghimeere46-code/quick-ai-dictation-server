@@ -1,8 +1,8 @@
 {
   "app": "Quick AI Dictation",
-  "version": "2.7",
-  "version_code": 18,
-  "updated_at": "2026-12-25",
-  "title": "Quick AI Dictation v2.7 Released",
-  "message": "Quick AI Dictation v2.7 is live! New: Hardware Back key support, screen-reader accessibility labels, multilingual voice edit commands (Nepali/Hindi/Arabic/Spanish & more), Selective Restore Preview, per-endpoint AI Connection Status diagnostics, and new Chat with AI quick prompt chips."
+  "version": "1.0",
+  "version_code": 1,
+  "updated_at": "2027-01-01",
+  "title": "Happy New Year 2027 - Quick AI Dictation v1.0 Launch",
+  "message": "Happy New Year 2027! Quick AI Dictation v1.0 is officially live starting January 1, 2027. Celebrate 2027 with accessible voice dictation across 140+ languages, 24 text styles, Privacy Shield, Preview Studio, multilingual voice commands, Chat with AI, and full A-to-Z Help in 17 languages. Developed by Sandeep Ghimeere (Made in Nepal)."
 }

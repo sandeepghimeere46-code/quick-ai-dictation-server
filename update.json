@@ -1,8 +1,9 @@
 {
   "name": "Quick AI Dictation",
-  "version": "2.7",
-  "version_code": 18,
-  "whats_new": "Quick AI Dictation v2.7 is now available:\n- Added Hardware Back Key navigation across all sub-dialogs with clean dialog state cleanup\n- Added accessibility contentDescription labels across switches, buttons, search boxes, spinners, and selectors for Jieshuo / TalkBack focus clarity\n- Added Multilingual Spoken Formatting & Edit Commands covering Nepali, Hindi, Spanish, Portuguese, Indonesian, Turkish, Russian, and Arabic alongside English\n- Added Selective Restore Preview showing backup item counts so you can pick specific sections to restore safely\n- Upgraded Check AI Availability with per-server health and latency diagnostics (api.apiaifree.com, pollinations-text, pollinations-gen)\n- Added Fix Grammar, Reply Politely, and Turn into Email 1-tap quick prompt chips inside Chat with AI",
+  "version": "1.0",
+  "version_code": 1,
+  "release_date": "2027-01-01",
+  "whats_new": "Quick AI Dictation v1.0 - New Year 2027 Community Launch (January 1, 2027):\n- Smart Voice Dictation & Real-Time Translation across 140+ languages\n- 24 Built-In Text Styles, Custom Style Library, App Auto Style Rules & Global AI Persona\n- Built-in Quick Dictate Pro with 3-server failover, live latency diagnostics, and Custom API support (OpenAI, Gemini, Anthropic, Workers)\n- Preview Studio with live counts, inline editing, and 1-tap transforms\n- Privacy Shield sensitive data masking before AI requests\n- Offline Word Dictionary, Voice Snippets, Quick Presets, History & Undo, Statistics, and Multilingual Spoken Edit Commands\n- Chat with AI with 6 quick prompt chips and persistent history\n- First-Time Welcome Screen, 46-page A-to-Z Help & Guide, Hardware Back navigation, Screen-Reader Accessibility, Selective Restore Preview, and One-Tap Auto-Updater across 17 UI languages",
   "files": [
     {
       "path": "S_S/S M.mp3",
@@ -115,62 +116,62 @@
     {
       "path": "app_rules.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/app_rules.lua",
-      "sha256": "7caa381a4169cf3362cfca48ecf2c0986ac56947e9cd9f09abe8ce41950c717e",
-      "size": 23226
+      "sha256": "207140d3673461573d7791506deb26849dbb081a82c7b4896bec2266d11dc64c",
+      "size": 26806
     },
     {
       "path": "c_w_a.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/c_w_a.lua",
-      "sha256": "f9720075fa0e66e01c08c38f7a9dff75833268daa28024d135fad336d2316106",
-      "size": 19874
+      "sha256": "37cb934c742dbd7afecfb501ccef88453e16bf9c725aba805b4bb46d47158c76",
+      "size": 26074
     },
     {
       "path": "devs.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/devs.lua",
-      "sha256": "bf974bc6e6f84559ee1ab0e7f19bdd88b154c325a5c00e489b2cb9b7e162e678",
-      "size": 7165
+      "sha256": "076593e41e51ce8aa4fb116b5669fe54375f2f81299c70316dcaa694e5d1e3e3",
+      "size": 10448
     },
     {
       "path": "help.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/help.lua",
-      "sha256": "72752b6044bc860ed1e80ab5a35cb89ab3f1dca4b287b205797c5be9de4af24c",
-      "size": 26230
+      "sha256": "4278f9d02ec3d366d643f9db52a7eb85b363d6fbc36b5467d32adc9476bd70dd",
+      "size": 30539
     },
     {
       "path": "history.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/history.lua",
-      "sha256": "0789d6f6a5f5b9efd049cb87be59f8157c0b76b3ed800592c2790dc5101f6fea",
-      "size": 16670
+      "sha256": "c0feaddf082f810084d964698c046a621a84c0638daf09d9d6605815c9029474",
+      "size": 20247
     },
     {
       "path": "l_l.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/l_l.lua",
-      "sha256": "4310b234d78c77b8b1c01df387f28cb7e3c9f255e33433236626f1074d8f88e5",
-      "size": 2828
+      "sha256": "a7032ec990ddaa0458ea99065ead96cd6bc6b3b1625435e04102235d24226dff",
+      "size": 6122
     },
     {
       "path": "lang.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/lang.lua",
-      "sha256": "efe0259eb572243bac5d5022e636f8881e499f2c13db51f596faba998366290e",
-      "size": 4943
+      "sha256": "6cacd1c39e527e8b2f2c8193be25abac1c10aa8eeb7b3798e5fb8cad65cc237a",
+      "size": 9521
     },
     {
       "path": "main.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/main.lua",
-      "sha256": "7c98f63cfc5ba8977eab94717dc0f212bc16b45dae255c35debcdc1c05419966",
-      "size": 259865
+      "sha256": "753bf2c0f7011ad8f2c8ca84af00c90627cd4d2df14e4cb3a46728c5d85d4864",
+      "size": 298255
     },
     {
       "path": "text_styles.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/text_styles.lua",
-      "sha256": "ee23ad0c3f9c6139800ad0bf859b33041f106bf569af90377f43ee65fc1e2555",
-      "size": 36310
+      "sha256": "2f684585b94a991ab6d419f23ed4ae8017206ebaf60af1ffd22384d549568489",
+      "size": 42517
     },
     {
       "path": "updater.lua",
       "url": "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/plugin/updater.lua",
-      "sha256": "db4be704a83c49d9f9308860c9058c6fa441d4b22352fbbeae5c00fc8141d962",
-      "size": 19957
+      "sha256": "dc9a3bda8b25b2e2f01e9868d497b855f2c5487f33253f254e777bfefb2fbac3",
+      "size": 25141
     }
   ]
 }

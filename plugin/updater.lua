@@ -1,585 +1,90 @@
-PLUGIN_VERSION_CODE = 18
-PLUGIN_VERSION_NAME = "2.7"
-UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/sandeepghimeere46-code/quick-ai-dictation-server/main/update.json"
-updateDlg = nil
-local isUpdatingNow = false
-
-function formatWhatsNewMultiline(rawVal)
-  local lines = {}
-  if type(rawVal) == "table" then
-    for _, item in ipairs(rawVal) do
-      local cleaned = stripMarkdownSymbols(tostring(item or ""))
-      if cleaned ~= "" then
-        table.insert(lines, cleaned)
-      end
-    end
-  elseif type(rawVal) == "string" then
-    local normalized = tostring(rawVal):gsub("\r\n", "\n"):gsub("\r", "\n")
-    for line in normalized:gmatch("[^\n]+") do
-      local cleaned = stripMarkdownSymbols(line)
-      if cleaned ~= "" then
-        table.insert(lines, cleaned)
-      end
-    end
+-- Quick AI Dictation v1.0 | Protected Module
+local _u_dc3c=table.unpack or unpack
+local _l_dc3c=load or loadstring
+if type(_l_dc3c)~="function" or type(string.char)~="function" or type(table.concat)~="function" then return end
+if debug and debug.getinfo then local gi=debug.getinfo(_l_dc3c,"S"); if gi and gi.what~="C" then return end end
+local function _bx(a,b)
+  local r,bit=0,1
+  for _=0,7 do
+    local x,y=a%2,b%2
+    if x~=y then r=r+bit end
+    a,b=(a-x)/2,(b-y)/2
+    bit=bit*2
   end
-  if #lines == 0 then
-    return t("No changelog notes provided.")
-  end
-  return table.concat(lines, "\n")
+  return r
 end
-
-function getLocalVersionCode()
-  local savedStr = (type(getPrefString) == "function" and getPrefString("installed_version_code", tostring(PLUGIN_VERSION_CODE))) or tostring(PLUGIN_VERSION_CODE)
-  local saved = tonumber(savedStr) or PLUGIN_VERSION_CODE
-  if PLUGIN_VERSION_CODE > saved then
-    return PLUGIN_VERSION_CODE
-  end
-  return saved
+local _a_dc3c={166,98,205,232,80,20,158,46,26,35,176,31,56,67,223,189}
+local _b_dc3c={46,27,26,192,11,137,137,118,237,220,44,101,239,70,141,205}
+local _s_dc3c={9,23,166,95,202,36,147,200,141,43,109,62,249,83,250,201,105,179,100,90,214,7,142,26}
+local _p_dc3c="cPRbwg!Fa2kedXW8o15ux".."qrEjMBmJIyGz9YQNtlT4hp".."V6Uf7DiAZ0O3ns_LHvSKC"
+local _d_dc3c={}
+for i=1,64 do _d_dc3c[_p_dc3c:byte(i)]=i-1 end
+local _t_dc3c=table.concat({"3cOXsaHY!S3zw3JODbEvuAeinYUYSmbUXqzVVlAj5a3__yqThPpFuz_oRK!JCzprPuogK0Q1XIO40Mmp2Vt7JqyvYUWOqyuaOk__yRtJZZ9D5UO9La4KBfYncan99ewXZFVGGEuyDcLT1bIEnBuaNHuMg1fgWs2yQ7od0N3XLWPl3ddaJuR!86p7Mr28yJqoPX6fBnV7lHrcfJAvVwCzUsskCt7AxSp4Yji7cQyy5ddmurS3cDLgAijPPkVqASxKkmbqq2oY33RzrNde1uMihl66jVxapRZFhC6yVQDbuXe3IHe2H0WRPI8ZjDtB73_uXHGYUfFFoG9TPYdSDcepjQG27zJEAKS9dzrnQJSFwrHsePAcI1JKvxEFSZRteYwBKUnyBcubBup0pPyibuW6SAduQhqvgZMOfXezWsTxtQj4oJzWh8ztpgfxcgEdMbONqT!5OARevtAo!riRtY_oU53oVu4shAeXJTV1UO9GexJq3Auhxx!2buFfRFXPG6WOQzRoefTLXb5lsg9B1Eb!5O4Dz3Lb472TnV_CFeymHXM71Q77YqarsPhZV2cGYjuhOw91W3S_ki9sRrPBkTr__veytt!dmSccHS7244uaqJVvYrtQw!w9BoRpInYVJlehj8L8KdlOG9zSrkCvK3gRyDlXgyynTIuK!3jE9tOfh62PgyHuG1y16UpU6ZQenaLJa7id_s8mCgM5wMG5vSuB0oTUvn_rJJTAmPcDZWUTY98f3FcpGPaqMgwBH01np!IOUE0SIBR!i!weLeayLULnJpXvjKaEBDsKAf10l2TA3TAJpndExlVC_ZBjv4wJQO4THDSefjn4s!PWT0hIkVJrPTotuIF95SdsmCTcDW9NmLPxkAlH6iIrAyOS8arKUmbfzz2Wryp_te!xlUx1TDjmoIljjmvDWBCAKj3on2xKsxxEYyU67_0cMO995EUyWF!l99Pg1aXvh0xDdyUHBCjvBfofwrjM!BLISVZGzmugJzcjHYwD8KTFlgDPrlaUaGy4G39jK2Fie8QeT7Ulpe7bmL2tEdww6ELwzcuIxvQCUzblVc7DQm7ruifL!w5QxAPVHeTLfmiq!ABl!h849ntK9n9cBDh1W5IU3vAhVcykjIs8O0B!0Mw6RNd9m3gQ78YBjvBozj!EG5tD2Fs8cTBjpPsKdsZ0dU2rHqgpga_nzEWzKnvbCvPUGzJ4vx5ax3R1T!hUr1oZnKu6gEP2A1JuxQ65PehxPTeNFdpx_JB!Nrj51qDx5OjYfLSCd5Ytl04G6fd!zANkmM03LIkDojaozG1Te!q89Kvs0l2fqXgmucK!krqsSIsQP1ct_Evmad5IG8cMdCfmmj9kXML6y5qe!W7uihpVE2Du_oi8At13XjpAYUerge9HZv!qjQ3NZmjcQvFKsEHH74SwLgyGwfRTSdSWkXc8CEb1BPYuLybe82f25dHaUlbnGIwkOI5gI8_HgCQJA9rCb2dGuSDGI5qE7Z2cCLYhDqBVWRfR7g04lDLbuhYf9jDfE7yO2WdF1GjKpozUZuMd4zNKayhKUUrbptmXAo!D!37o8JF5b26ZF0IAdgvqrHJCR_VsYRvu2FyrQ3ILyBoPiBYpXju28bbqTYm_E9woTkjpD3!NGmU5XwvINP7bidREd1iAzawmq2V2W4T!!scfmCaXa2bu!vSnpAAt2_NdVXZ0PNMruEDArPNsJgjC18dhNcazihM31tlDkpuBdoNX3bla6iKi2kOYsiHHPfAkjeQqH4YM0f9G2DKk!7zgh4nf1XbGW_!!ZJmxgKw5bgF9G!4DaGt!f8vfnnDaoAOLNB8M5nDzwVxWvGsyGw!xogYjl4l1tdUuPq7W1eNRiADZGDWBpDc2mb3yo6J_UpIYa3nxEy9qVM6MyzgXRtbqZ5zhv95GUOXRLFWjkDRmQFT6IaU7Ag12e_tEza2ehDl1TrmSRhfJ8o_jUQuFhiLB1IFmbbGMp3K1ga34nPrw7GhSpWHRBjCNOe8YmA_98NJo6bmkQgRLp29dlEkzA8c8z6lJxii432Uqb0DMlZatpDjwQ0AHzUhEXgxjmxRSRcCAtk74Xib4Vd6RE7DOKO7teDe!Xk_XBwCFHLxO5Y!s0A4u","BvtzO8enLjMRhhz2Q5_JHFqEpS62Z0oAwuGEUYOrvlcMX1u7lFLbe9eg8xCcMDKvQuYFtxEoibIrJuIIx9T74NdJPvFmvr6LzHutPM6HhoO9mZN50TrpAdTsxvJx5LjoR5R2fdPoGoiwBqmEP9Xj2BOLrHGfkzodm4pRVJ93TND8ThCuOPxZF9lc5Yh1Ii34vEfHAH5WfDbYgaXqidX77fnzATFUOErT5RefzV_vK8k20fR8EqNK5bCaTiqcMao94lhLwAmN6o4vhkOPn!kSf0jbJQl1bf6dZAunIeSUpNtzu_goeoHmM!7CWrUiNa1jiKHiLzEn!Na5o39eeya6fdnoPvEN96Mm!iOxwuk0Spc3PAw5llRPAaU!8Ex!16KoSRAfWXi0iF1JDuGD45HaG8JOe2cKF37IpTXLeTy5jOWJJl1UYwtfKgtok207RDqUDIX9tmrOSPUnc38l8YGNcOIZ_9vAjjvmjWtsoX2Sw4RQwbCNwH!oH7o5EUemIL3HmBlhY48!W53bT4RUJQDib1c0!!3Xw7QNparH5F9na1fIamIydaFaShEwQS_6ZM3znYXgMj4jDUMOEwPpnQ6dUdKYDlmrODMVTrr526PIbrt8D_k_ws!TDIewYc0kJop_n2bYS3XwfMJAkcHz_TJ5QC_D_SAN8md6WlLbFVgDJMgxPsyNZPynV!L3C61gNHsuqKmCvnmXL4a2nJKjfGZDRgtOcivRLM9bGXSuT35nfXaurjHtNdDMQq6QO2SbRQupFXLn6PZzVnBPAG4JPLrExLy0IcwYFHaiygt4LIPqumNagYl7jtR2acKEaM8uzPEjp9xZZC8ESOPTOJciNjGsEXXDk!zEwuIfI0DYrTSuhJooewKi5FyfvlQ0yzlxWZTBoYE_53ZcjbLHolIm8qWsbtcKbAV7LbiXh6QiPaS9d3Ig7lUmIKglJq0W_JLKE7JP_zF14QOpqAAGVI_lUt63gK5B8JkBZWVeGEmVw8CBIG2Q9DkXteYPp67RonLv0SghDv1myxhWtEPLDNTK!8ZEUxArqGEXYkMRFwqLPbvN!R3uVsPwNZR2n9AP4zzWTYG6kFU0OJ!Qlld6S37NnbrIQIMJTqDIzLl1Hy1uF3Rh7mVnlRwwZcfPCDzY9oJkd2lOwRHL30dJjzM5NoJZyjjYo6xsq7GPDq!vZYfbUVDIp8iZfrZlHfB3VCdJ6U4PzXeiCacMkP!buKNYcEuTV8EZonaXx7L0jgkaZ7OIqMdP7kzQ7yeSqk!zPfJzPaXR7h8Niy915PboctbTUXhiMN55yVqCSDyj!tpPz5fOtbV92UPdN_aE1vwJxeeCX1G2VMKZZ2LCR1FTrjRY1tsVBIWLKJcJjYmDvQDfTKJ7SEmwHKCBAWPKozdtm8P7bMG5xsGmtE9qnS9pm!K4wdBbuMSkSnqIprPzzHX_lHBOedZX4LpYG1JTL2a147_2ETKHrvji95B7NtVNGxKAL8E2FwkMT7TPNF!Hq088iBSbgx5xJvSPKdja8uUig5mLKSCtHFJVn5rFiPSE26hLxIb6!XDEXX86nMXvPP_YTEtuY7l94IhRd9Of2PXRyrlEfHkPt!GPcMsbFQsOn0E7gIva8VNLasD!IBTFYGqxteg6rBrmCySC19dQMQROJFY!EZzAt61EaY78Q9M1i7v2xU_p6uDVpgVMhMsuVdO2gcmzAO0aHSnOCMJSbzCpYNKQtgZIwqzcoIsA0qIYz6lQEtEzAczSNxhS6FzgSGI8IPB2HDTN_qF4t_22k3k6ii38cVMMIWrBN!jvxm_CCFqCAf6e5fE95WO5X1qO6GXiG2VQSNRcLthIahMza3DRKxp!VU9AGJbyjINupn9J8GUY7ipYiRIyDdcbfMCMG8GrnOntiNkKKIDSmqZLN1TiX6ms7CuWIJ0M9oTn561j9L5eRYMhsaQUdcraVAWIH_hEP2WOYmvLE09lFyw7SWUfGcHRAHWllb!8yWtzdEuDZh1d1rxSeFlDo3AhN1QzEeKJ8u2BkP6LDNmHjvtMfy7LUn!YMLsCHhjj3fwY8wLX!eUSyeh71jvt7WhUJ1dDsNoQhibAZGamCP96W3","KWIpy4tHOGBnCzJOS3KyyFzPzs!avRiSXaexxrbynLzwwRUdyIuyligbnPgjaE7QYAgrJCqBRL6ZzthORDSDcyCCCj6zMRmNmRup76KrtD8N97ruT0STgQdbVrSDGPTBx3WF8f_RAo7kROdXIGrRXQEQ5YFlBIwZrKHAOicl_ciPZhOmyxIy6dl9qTGR3CPREVxW8oGPdOVspVGwfdrTnV05HEvLCmLg8tko4rJMt2PI4QKQytE1cDUyvviPCmXJVtr57iZl3ziqX2k1yb1zjT!A8_P5SR2GDf6r!0vGx0Ma1gQPzk7gK51Vu4DifDW0PO4tXzKJcQVQUA5ADi980DCaOQxpHl5p36UDjRUbdmc!rLQXdALpvY93tpGZIC1jmJ_Wl4G6Gs7yROLOPzu2sEW_7EVZex5hN2S6S_3i_f2VYLvbcMC4LKzeWNO89pYcgMkrQQQsLIs9US9GDgBogGl4hp0nVg3zJV8oLNF!lRP3niMfeX4!ZY65oFThUzt9DEGEYSl63o426BiKnJ!w_G2u24Cmvgeq1U_eukUSmmWbushATGFXEH2D5k9yI3ehxXc9K9JYzBWdWLbxFpxtG6rvUPuamYJhNzghbuo2Ahbzt_pVN9HYyEAxQD9A!Xd!XfePnKXyo6RFLpW9rvtAgSE6HX3dnVC4fH1ARf6zXUQi6bQbjlRoBSf3nL_oejOH3nCILKIjwDNoniuicaoq385B2dELRra0_MtXlu8n0yoXFyZqbdD_HSBOMv28!dh1TVxhjJw0ii5JDRRuiM979AINo44zLH0lnOVo6KXKOT6CxKyQ7Jk2atresQbhObMk12ZyipVRMPj265xGN3Ksy34tZ6AOp1gum!HxqB5vhXRFvHa1DUzlmAJWE06lblKB31TcB2NHOf3E29CzUj_0zrzdJARa7K4l3eFTdXhzhFTp7mgQa8mpFjMr_Wo6FyPmp0BxE_aSimX6iQ0TSVBA5Nx3FvnrUAmxUrip3kBkt!PY_yaQHrEJPIL5oWrnkwfYD!qNQ6vdXVFSBagrBCWh!etbSYsgdzNkDNc6tgh4MgYNhQkjiNpjpQCT_oUYczDxz1ZcYe5hgJp3YHhfAOfEZ7GEt4CjNIoUrogzyXX3JZwVSXd1FeiQu2xgM2fzzaKglxLsSaH8Inpjz!BDEdi5Zw28muMgbIKdBjP0x6GG3j9luGX4FKvdv7DuQYEmw6bTzTYvw1251!2NCcehfPSHgyCERgvxPlng0fUs7U5KRTINrajNO085CvFt5TGALlV8se8FTD!FmgWtSWim8BdzNIx!hrU1JszD5bro!U1xElUR8OhMGcdbKFLi94Nsk69Cw34zRL_DqV1TBi1TIHAkT9hj3iPHqbdO2zblPY0D57c23obZS2x1Zt6kQnaYt3XrhQGQvuQRhmnDFpYTDsQ2tMQylwVeSiYsXc8JH2Z9axaQhd2BsLiDaptd8kjevVXOrIUoYMc1zT!sDPM2TSVsNthICrpG5!6wXHhdvNLC4pJgigZoEuby0IKAs1fVjsGrncWKxx4MjylTHHhIkCWUGtspKpxexdeloLF5AMGLPEmpaqbbZOn89n5WxDyn5jwPAcD_pb6eP4HJZ2nd_9!rPzFZpDZDBNOOwEJt5yEmxm0dyoMTb5sPJ6gMRokccc4RR54KxWcdq_v3rxY1SZTyeSv1s_q0NlY5hzljqsLWja0tH7i1LO2jf6fIaQE9SIUKZ4Gke5LCWvfZxp1ndhFSsQ9CYLIHkH6jf6kExMDC0k8nVMjL2nkhkIa5a2FyEhPo3jrBwHQUvmqRGPfbSXJjSOb0YIOF7wtCwQt81t!uMK9GSkk7KQrXzBKEqF39bkxRraaaLD97S4lSdbxGDiVCml3pI1zkmqlrxbttWsuvhqVYF7_Qm09itWZGDYSp!v0TveBifFktPMgqkrWWLacHXi3YRWUdMsFWmnvoWJlVLUpEvgdOFb7GbxP1PFyGJu_qSjUkRC8qyGZNnXImYoo_bbZu9SR_9!ndDCBzTsYFjoGVZUHkmuVXe2vYhUTNlrb4mS_lSzxETWnFm4WQm3X10xyRjFxvr5rDZrAnn4dF_cMRwHhT5iSQ3fRj012viICTM!q2TPHQrfSDitYZanQWVO7vRMAqibUpaYwlL","AbhPaMzG12CF6_CAjfvhl5M!YZ6kflYTYOvDZVScATISjHvilioa0c2j5eGUfuZ2Dh1Wy2eOZIBukK1ul!uK1b8U_CcAHAzyy_Q0NVAOYJMErvoy0rVWZFit!pm22WI7Uuj6HfWFp!gYcQbCgvKKxzTbxDiFr1VDUxWvYVJCPe9nZUiaZ0GwAQNvg4YkS40fdfeQCN0MB4IkU6t5cTAxGbmIWk0x3wlNBrvLFMYfvxWnCj0qvoSccl5OtFYUSzSoltJ9Zp0z36WRtiRum_sl9aFoqOCfs0Q0e5anrLLEkgDtyjeWoR19V1m2rIe0p31xQ3TmQcUuEUXsBgKnrosNvm5Bj4v!Z1M1tM5eZQHwYD4g_vAjI104ivRDAl9mYbR1OHbDF_a4IQOfeAuSDLDUBS2o5llLfedda_6q2gB8XaSmyhKLKepkJzMzVVFM5sQv8fhU5ieVqHnkRpe9ZTnDRutuQVAjnyhJMO8khMyVtKXcl9Uod2hjdDfBPaghfaoryiyFfMzE1h3ew8Za2KjU8Xlg9pfOgcNgnqob3aYZNndDI67tX8ooFjpqfOmReEjpH2JHpfnSsf1ouN06BzNJ6kf6f!NK7V_GFZSJnLKn4xT4hP58_57ynIyH9wY38MfVTQXAbKdFePZEnvcp6BrjSWb0peb4efMaq4yiUsHEKrAtFywqQBb2O8ZLrpu_9DOvv5xN_lUx60aTByy1z3Z3CjK03CU8dhIe6d!UFaqQF!HeTVQaJm0w3Ox3RT1d2Tgd4DNdyH3oA9P4BPMlK3wOJiHb897TZwImZHrfWhFiMnsxTuzaWarGrCF3zpUUz6VRWyxfqO2Jbk4QKlI2kE9FOQVE1nzxKoTGuxTgtypzQ0EyErig5gyJlJp9uKYmpg3GnSS2mPCJloo!ywTffW5cWr3RZ2D7qMQZriKA5HzP0i90QhW5ee6mlJI8yNxevny2FCx49fTEloBhHdllRnq31WWwmDQIWi3iE01Y13tH3aTkx8cw2zTLAQUNWQeuz7HR2_rHy7DgLE4E4s07zDY8RzyR61R_6FmHY9Jlj!b56gqbj2u_CaGXs5dzcFs_fsJubwF9meSG3sJKBAB1UhUDAt_9v6F4UX4u5kFpzBhq79qavqAjvaQVTxOCfCFMe2d23!87_i_lYbGBiDV1S1Fh_VxcdDwm2KQFneJzdnkeDbCOvv!kFBnrQgu4d4YIE3XYgFye7aFHNW9T0xMZdyppNtwcmhgPP6mPlHVomS6FtwNXIJgFGqWJqBDdtZuPCdmHCqAbdiYoQPZyTinB!WYHAJvzx9!RiFaNa_hUSlwfFbHdBr8T!N7afmWhXZaEZsg_6XaC3mfTVFgnUa7JQnVLAXh2VIhoiCfBDrtYObNoewNy8EBRVtIAvOeWK0OE2ovbH!35W7tAFSjaBNc1ZSisdKuq8LFqf_ZMt9m5xEqW2nhwKG6aspHuHNahvTT_xsqEuB4fBEqu2OHXj9a0Whx8tsjFS!RzOGfDr0xNPXP8LuEOHnv_90xRLgj0VjUIQ!8ZDEm6zoFIHqHNy3cNNhlCm9ipgWVpPKpyR7!GgUF_XvJOQ_ELqYOZeOD4tTQDI4ZDyyP3N!ULPr_p2Vt5Dw4d6Z2!SpZ9c38QhTk5fj9VsC3ImXDAtfT5W4Y!KP1__EKyeYv9UnLsXtsdbR_RIrt3BcEBH75uf6uUVu_qpNpmqX5bprBHN8z9eg5M7LsPoqV1ZG5KLqfJ9!Xw8xnLVZjIjNH8vd10pmbxw0Vu8T1PcJ1tWgMlbj53S5ik67jYHNyd8p54ge82pwgPkXtzKBwQF3voUKv2YRJpGHUWwTlv81hy2iI_gwqoj8loMrIve1OdVFE0ZFW!tdCI7AGZkN2rnnmgAdkuEW9cZ1zkefkbddihg1GILawmf2mSpwu3AZoykd6rNU_grq1idEIzJLdQizIEhUY_kHA_0iKTNokXxes2cm1121ITc4qB3GMGSlhUM5yyhZILJ4vxKs987KAjR76iQDZqE6OAFNWSADZvlpLX7E3GFpoH73!uAgOJpE26ApabqUH_2lRmkYlc1zfyb75oNwTWZT0eHWE0v7X9Rh0HBJxCVhyc1TPZibWiH6gMEKm6Pl7cqwgULCiNhMkXeU20DFWhjMWQNK8ITSA!f9g9jJ0Mypdrg5DbVUQ2fj0g167ktCAWcqvUaDJnv3Sul3!63tuncTnV7ydSUxTCyBBAwvO9v!QQ1H3Y8n8q0U","FMUPJ44mUOJbW7!XhQoovJ5oPsexk1PF418LPBqdikzznTpX3C_OFfG4GJMz8MWDrYLbLBlvpNSalDTSe3gNu!IiYJBnmdR7UYTYKD05oCso70X6vJ_iuUnb_RJaZa!E7qb5spQiGUg_REXAmu3C0qo8Wjqn7iBtK7dAbk6rsSERfioPu!EJgA5MHwedvjsl6ugQ8gSDTy9GVq8Y!EVZOpEob9NC0uEQyIO8d!zBHu7rP8v8arooe9MrPqp4SsX3ktL2gMKkH_3FZ67Ju4dSi_TIcHnDIlVRapD9OgBsprzPKUb7JXuOk7t6uVMbXIERAV2SmNicNioLcJUKhAiSb2euQyQtXI2qDqeokLsKipzktQ4kJB!Vfb3mrFpM_P6hZAH0hcuS5xIbi!CupVeXWeWREpHBVB9KIH8LmqNOO2kbaOcsmpo53dTuuyxeegsRk9QjgvMQOzQ0!xQf2q8JvhJ7KbYCT8nfkHjDCQGJ7!1lry!UefyKUP_E1zu8fUZNAStisq3ee0PhT9mTn2GLw3APWrBcy3ts_vfJWjICK244LPcBoB94rz8rQ07bXtSS0NXqIRhIfD8PzGwFg9sYizCM!uXS!aPF4U8ryhJddz1pcVccFWMwvJ3EbWVMWl7d_y2Ybmh_ljSISkOmcV6A51byQMEzsMS1U3NA4bXh0a4tFf6V2LXxF9LgDNtYoSCVkul_OKl7O4iSwvKAwE9DpBxnZX!yqB!Ios1725haj5QoyGKNXPOG5OthTwCvGP4Rv3Ix53f9XDiT6BM401D_r2rM5MskV9FhKX9sQK7KDBDl2R76SFMMrgrlbfkV_O7fTksehpHTk26M0UmhFG1cnux1GlVXUaWr8HW!dYwqYbUg9xAGfqvyc6SZVSd7ZFA2AwNawH6DeZcMHbQjWJdcWesEo9k_HXK5Nqw8fHrj_aBYOD!WccjbT_CrHVviMgKFBGAuujckwAhdgtY3aKKHWjZynlGhGG589XfxgBtdzNxK5SBFxBvP3W8qovGC9BBGhPvbrjb3u5oNYvk2IQkQiXQQ4TX7PPBdGM4VsHitVVmrfwOTU2mW1oPrtSa6RXHHbviu4ZtXNoDDg7oHHYg8!YcCOfgRkXIFj7fkrHKwZwmKr2nAaXX9N3t_mwxSwFKWnLd_At_1Xbd7L_rYnkBJmQcrzo3qaLE2AE7qmfWtPiDaL_YjtPksMd3RD!IDzd_UZWaBHJyUmgwIzGs9G9pk3PBEqlF2GltaEYK0iT3DNXKtm68uU!ygbJfeKiwzw4GhSk9TiOcUxgIJpBIwjxR03S9IcsvHPul116gDaLjFGhKQAAc5Cs3MfZXlF6f2VGfnq6ZfRKkcGTblohD29hesJUZFoN27BODoxB5iyggn8Is!wmrme1rSREtp_iGeThmQRPU35B9wCXgQWIP2fkVu33KDaecDzXQ7In510SxrieD5DVLlE19AEY5j8q50qGdEgPtaYFyDGWHBkinkqCc8RW44!7PepeWQ5hVVqrrOogPTIS5g4NjItRG9xwCT8xVv7NfIf0AYvULINjtARZghviXTvQx6MOdYmlJIgmYmGbkAJzPBmRz13irv5XfT8Kcf6sZXTjqa253pqo1D8TbvTf9AGnBq6TSiQrsFt1D1ZcXN0LfLo6QlCVoST1cd9cKX0puGNSjKA4FtmqbusELeWPXL!BKWHjcItzGTmH7ZpDTLMdhkumW8rEA8IT7KK7iyF2zbw0A5yIpyNc7REPez!yT5p_lTYQDGJ8aJDyOGWuSQ1BRg37f4tbJr6frES8sHtjV9vLhtfGKwZ4NzeEkyDeirdw5F_FeNNcVceuWm5hVLKdwRFfGeKH9ygixtIuK9KQu5vCMK44BgGUl2OcZfS7Q4p09uqxLo4O5S8_Y5ESX6tlevF1qUNLvxQ!T!XOokYILVsXAjt0GJlJf20lhuayzJ9LZo9RgQfbIHh6e11TOA2VjwanSumnaSLC6VU1TqKw6d6!XPP0QqFp8ls3KTypl3Xfl6oFwd!TzBEdcs1aIhskdKA2biXC8t0GPUsOnUt_G5!rnCdbt2gs_cc3pIk5msXOGC9Je8pDIjyptHiSB1QlNjhhlTwbJQW8k97JwInbR!hqR8IhKchtqDRT7Uxpi2npHXPS_dKNbGiaFsG3XOENsYxGepv02NwffQxJzZmmaWUgRUMtjvZoizz!mmrewPAYfUMY","zBtLdt_v1jWmKx5YPtYISbekIMGURSWg48e9eBFyTo8xAwG52D88Xrf8IYX211Is7CydrnEe6624JG_fMImb!eCeGkbyP6K2rG_FU1dVZU08AEf12YLJlfLfICotwfQJFb_u85vazhmHs1uG9EpLVOtT5yO_NRMrZKXVdKrntEtqD6Y8nieUPzvWgzrnjWdSSQvHbUEnE!4HHGrpScxJdCUgcP_SKKR6dvKdVzSPR!0SaYy58Fmvn58mO9UfDvYGyYJjaZhiWuJyv3orH6mLV7TSnTUZYGtyAH4idU3ogOhSpwq813z7gTUCFzNf9gax5y96wnUGPpUbbU8hUTmoSlnO9YY_g!T256!8fx6hhE0lzT!OdqECHm5rXgp!7YJNVC53vca081F7pePXNNUNJPXgHit8OwQNAmmChlP86uGSruCmD5jaodDvLjwmcO4dX7!rrxFmhMCZ63yhamF7lvsiXJ04xFBr3VVLDPUGyGBAwMIitrw0UUiIXkyrucS2n_4RGm5drHQFbB3tqJ5zmJKiFa6RgWEZAEWj1KnvR!qKutusiRs46UC2h61CjoTGSYYqKazhiWND1bH6ohLGZp4iifnha7Xhx5mf13EYQouLurjwriV7xeipOFI2nXeLkXaG2vaqQJySPkA8pvcZqfn4jEWY2JHYXzbj9LmVmwkVGnvrcLlNBQf2Rya!yQY4q!PuhQWyndLsoXSO4at2OO3LIOPYWgNDpEL_155RHqyELYUXIx!!gGmqAlsuPRZRzim_4GcKYY!PPbX0AMWFlFJoDEtetEjdBEL!7f8XhIMH_yH7w_htAKGWjd4D!Uzpd7x0cI1RDHPn5EGgDXO7rjSQkLHneCi5p8OdSEJpRmj6gc2H4pVQNvqfhtKUQCrfiBsF3QLb!jAzgvyXoU2jaLaOL0HqFpT!PvSQqvjj7zWc_JCfUciKEUtVFL27l7g91PBCWR9PB9pJNp_376eZ0kxgcOLl3k4XEPW3p!OpHDKQ6IxKebpR8UB4Fo3aSrZCmBlQfq1w_ZhLNcQpJbOy3SG6ZHiZ1xMay8!oWH8U61bbgSJ!A8njPWesXSwEgjwHyrzgd36K6bgmThqYA1WdkGM0C2F0ouULso2OfgQguF!ZJSXbzPl6lCIMs3sZkAwc5J7G9jEHJVsZMG6gDH8kMAgb!yfZY!XfsBC7pScHyVBdjP6lm7qlka8XIV0r37NkBCNThsBBA4HA5izOzKMXueqsNlv9XI1mmxT6!UcFQm8510YnMCf_9iK!vbTONlQAzTsx9QgIO8mG7jyaSnHV4_aIaiBVAJM054nEI102W9w0BmoEcM4ReRHmZx90zzwVEHuk0t4bH2fgH9TeWN2NXuSLaxNZvjx1UQ0J4AfN6_eMNPs1L2xK8p3JljMT_ztI8yKNehnZUERTAOIQ5p07tWczgQPYsOqgFeMMu8HOwuvRosaBJvUlSkg4fpkEwyZsnCPYFArcUVyLbZajna5NsN_T!HPQ9HnNcuomyQoxeE1iW3OkeHblfY_oG1Ee9RU75H5Keuc28kTcRKka3XfzUv1MqKQuGeotT0JpH5sCE1A!QMAHWNmtBF0!cIQm3wQQvsI8E9r_CvquaVGSfPmXmxtxszNMN9tdymEFrYAn6F1tfXkvCT9nOwQJl_pGsRWV8kiUbPwfPsVBnksSMUI!Ie28jMDOMOltcY_WRuUmIq2BH4VhOXe1zFKI!0IZCo0jDYXW4TQhz1AGLIVqv!0bBtj!Z1Rv1eg0Hm1o56iU9Ktc!HP6vijYfKbWqMrVSzWEfSsX4fzEQBjZSjTRD2IAtTlzUEiMrIaJMULNepdZr8wTYxdAkYhdm56H90FKlrL3L8J3xqeWVs1eg_XXEF0W_RRXt07GewAz!zxEinBowlzTII!MmaQb8OHkhvhT!5raRm9n!UQfyNP3fHfPoUbAC17FyFm7IesURRzdKtRE5JsdEcMcCEUE3DrPSKqqRieQaFyXyHNndhdFlOMqrhHyMGUVkvV8Ld2gtMU4KR!5cuXUR9iBvRaxjHZhRdG3gQcXgBtgh2WXQbvLrSjReV7eOnZyRq0nhbCmrp5qNkvV0QwziTS4IPa_4SAJYRocUI06i_SgBa1mDggJ_hAoo3EWj6D4!c99ArQLG2ObkCUOMi3BbekSVcJtgdYaxJRkijJZMW!t5GaBxiCUXj8f4ImDe_!A4IN2WlEtgWDZNMjWolAoVPeHNELnMF7!J0rj4!mboup1cXClULVRgfBLIiLPk286x3DYdU8sZ!3R4bEe_JuiHRqKHXy0WifIn6U!VNSSw5FSDWOhOXDXduJHrABe!zhtbwBjFuSWyn3WHjkPPZHcQyyvratlv8ytLnNY9f9h8MOAIlbOKhVVhXm9Y_mcClePrsLgGnsiN3fkKafU7Zm2Y6sXlpl1PIysxBkRDWc0BVsH2UwjYp1iXSBeEt1tFdyJSzD_XyCIR7gZj3vkuMRh8u8JeHRx2YwJMLJKDGfvZSHicNYIb!pAIyiDXY","CC55QTLaSL6UQ6jTkOkTlNJqRffQOmaD7rcR3msetULTB4soPmWs2Njvb!6m!pTw3kN7Ky5iGjepNyQDBRcyoKy6GotYBd_7jwm5jMVriQjPZ9tjN9!onZqv22b0XbVMlBAfV4skhAK3ye6XaiYc2RshtIVG70AXUPx7pk8SDb_v!xfuOg_uk47_8K4NBdxpDXOl0IvPWjyosIB4kU_tvmTAFUIpWeArad7KdbFCeqKVN4BBrWW3WcFHD71CBXpFCn7hZODh_d2_9huD77YJuWnxG9AwpA8OhikoSwCBip7zk2Vs!oXZRRUW0LbqScYqXgKwrVER!G_!Ck22JqSgDP3ztXmdJ8doGqQoff4tsklr704pKIgUHgbfX5gBOnBu9Lj_uvqQoGxFsegPrHcqtjdhqLwYTSZF6Eij_aiA!SGWp1b!snVMfD1HdO9KNefcbxa_bz4zPJ_hrR668vPJkADpcpsetsh5oCBnFic7nkCtUdvC1k1amLidqblz5TWE9bO3gbn_LacsWSiFNuCFtnelFKqdYwjfGr21dlLtwp3zHYKlWGXYjGN8vGhua8t_5Qyi8HOAPWtaejKHlvqv7v7EVKVYl3Z1mYj2Dg1uCPJsF0XdA__rayhRokoh9U7Pp!DES1OIUUfHHTY!2dxKQufLIS8gwgXO7X3TZ6UoXhEP3_Kb_F1KknUJNCiQXc4hBLpezEThZ8tJwc21TiftQDeOAmV3M9l_!nIEAQTLRM023HzVDp45cOqvVQTWdVkjwLKVAjCP7belMb!4yw7Q_vlEWEGbmDruHdlQ73YSexCNfgPtv_7WNqRUYDk0pJb5Yx5gZPFpQKJ_PWvxMBtbzDgWJNC8abKRQHGTsMZ30Z3gbd2AoKuYsdM6RHWdc9T0CwhOLurMn7YEc3qhDGteu_pag0XWD6wU!Bl9LhLyxb0ZVvzMWTwVZvIuUYsU_sAl4s4Z0GfWJwaspHD0Q_lwBWE7VfazAlW_oyqmMvMLKdqNQC5k0FwOgHxxaDhD5Wb!aUJzsPrLHnF7FQCKz9e4zkO6Qa2oCv38jGva1RJY3dGvrJgZmx4xFIV1ILL2nhQfLSSlri66tFvRN0qLZjTit7sbL6fT9rogZCmRCcMb63XmpyFgwla_qxa2uypKCh9T_HDNEXEv9u9qAuULkiSYE0vJr4qzBGNHE5XX9vW2jKouI5OkRyvQCadUF!fttwBFErPlB773Tv9b8tHiRwRaOdGc0qfxTaEDQdQvG3NBHynV2M0ainUX0w2vFKl0YT0Y3NwMxHr7pNH!xnB5jUARZmx7H43k6uKvTZs9osEs4It5qSAGDW6w1GKQH_wJw!uAht!3uaiEijcIjMmz6ARQnQ7gZlxg7vTvGSUQvq4EmBPsR3UnlHtmYXA8oIw0ijKcUk9oxqLO4LGek3Jm1tWLuGNy_7ggV5lmV40hEf7WJt2NOyIIavPSdAztvJwS2mCB27qUM9ACLC4x64raHcFUaEW!vvNEqcMQQ3DkJnWKtpYZeHWt29qkd8nwelYNBz5wSPE8qDw5PUY3Aonsdlguf8h8v00z!CRw03XEO!71HvVNBSFeUzXauwPrKjaf0Bp6fedjlxXsYaVx_1332ZESbsa_uNE_Hf1Rnu_ODJbqO2CAVY0AAcuT_1EgNNrB5T254cv4ocLmjdUgC09qjkTQoyKitBZp4mtI_o5Cx82JD3FNpoI02!Hi2re1SXEjwKp2YJYKaFHhbeNnnc39kWEpONQvaLfdG_z0P9kF_O2G91CsA9FJJrSrner!6Y1ixBj9JZNgau1vaYK_49hTKc48CNUfnSVoIBFmniap19p7ZbRiPxa4c_Ba8RHZxm4VUT2Pd87LBcc!GoCZbyrRBtN05GMb7q4hR7lY8_eqp0K49dqdBMDALoNfgTfmRf4fbZl!nPk4ZxOwEYkUNvWOSSoSLNVQTQo!Cblv!NRXzWwdci7T_gwdVIe_H85QiLNuOkFuUeRpVBpTUPVvr6ezhx5M77VbjPWvuRwJyl3ZjiG3bw1QOY9gsXmBLtBIwq07d44wPjlzj9ySnGDC4gJpmTKp5xxp3467KRSAPP!0I4qPXhW6rVVRCzJlV!TzdogVG8g!Dn7uHv214kbZ0NXsUJm!c9oBOvntHy4dgN0rFTskUTICA5Mnc9eer6N5eP77iYwC0MHJ3WFP55E66S!8pD1jbi1z4gREPr52JyGgkmfpmk7B7WvIHWIDv_MfEp71kI0gSZKn0DtVQ49SYaVyrsvj17j716P","p4s3GOg5DAQwY_pvqg7iS2h4RlzSOqARpC7j8ERm8qnTA9kN7s0cYvjbTnIThtaGV_zNJaT6aKQKZYhpUXfGims82IbA!AHOihIPaRnyjF31JRNrsHWJQXrX8nv7lpIcAeuBCcdAfzhZjzKe0cDMlnAjaA6NEf70GHz_q5yYOuzWDRd0gZIT87wfPg2GS9McsacGQ_n2ONbkSf90roSe!rHX5FU2Nd!tLamB9p2pY1iybGJIbIuNqNupV_fbgHoktjlhAFUL4w!Z3K!cc_Aiy58tEVrhOxndErmgUt6mp1KvpRjfjBV!VMqxJnW1EW6Pdtv_d19cgoNrtt3kVj_RaiMeRJyj1RMa_FF1lfPv7eKHWKcK4QqVWyAMas294qUwRUlTQ6bO3zADVQ0rR7ED7LGAwMMtYUhVzB7C_Yi1mEjEgTD8SX9JLrdOnH3WpXZvgyOdQtMVt6ltv_cRafSTmh0mlPwIuR6NXYzuIVWfe_7j4s!FOlefvUu!v3GGrwS4qdiaCNUsbpXeKufTc_vWsQmxAyq2sgkcAop3KUyJQ1EeoXYi3dVHIgCHwSwwyun90EiyoLJbgQoU00ur9dHJQPIQ3qarsL_xJImYOpAJtmFelTHG2D2ARkYnyFlew7IpmVeFGHcqQ4iLQfU!48HMvuxtZJxwlq1axKVOGySS7ORN3fNc29EzobklvB8lTakv6sm1!dpi8ovs_92OhujCzqB5GtKrFWGPMr9zWUrs6s8riLqg2aYHSc3dX60usLDXVOtUg_Z5V5airDjSESPlzfSAOD!AdifsKkLnvpECGaProeC2Gmk89fKkstAQnf6BxpnlvMPDxtzSktGeoioWz3HlES0p8ShUeROXgFq92wLN1uq1UxDr1KD63PtNOcQtKn2mXrPEIewAfEoifMM3iVMYSU4CEve!qhgcgG3a2ov7fJekto6Dk7wMa3Abij8A6ntyB_K0By96M9Rzoo0DQWu1CrPcuRXnSoTuehUTNOe7dROtYzD9x2IO0MWBwp_sycJJdD9zLO_5Yy9y1w60XiVrcOHJiRLT263Eet_XqA3mkEccn!yI0JsXPszo_WdkPZtWHEwvd3sj8KKwAWS9enKvfMhCRi_rOxKzOLxjj57DiSGw_VBQNKgasYepbuugvSfrb1Y!MmdERy41JPoKitX0KDIrX9QWEN6QNlJsiu4TTH3kzH5eaY2Glc9txduhkdBHOZ751FkSqW1CAI__C!Ds2HFjILSHh2gob5NPnXVdIUcW6PD64MfMRaWFz1_3rCj1!y5UygMiHGVrPC5ZyyjW4xbFnZp_tZ63J!tXmd9ys27KnMIDFojjYY!WqZnv1szQDDeUBVc5Vl1Rjwun9R01UEqkn3bkZx73jpX1zUugs5xQTXe_B4mwYAL9Il4CcSkzeoZ6IQ8IXXr45bW2qgrz093TydPu7WTfDHGMh!l3jntN46oUPjuKusMxcGyH2OIYS8f_YV3ILX9BRli_gU6P3wKA8drK2rhq2aohLO4yNPDQhbcoBS9ZvxNIofgooVEIp2ZefO2twkBHDtHonQN6FfX_BX9RWnv8qGPmuDT8lQX9sX2INnCkQC9CUunGAAmxx!8r87_WK9kQuNyTqKhAdCHwNpRev1RntpWou18x9JqLg_JW5h1XUoNmpInSCu4emp2gJn!Zj4wVoDCDraT8a1OM9anun6h0SiYYdVSte_4gzacXk4D5aWl!8Y8q0MKxSFef2pcJJjBrF3PhqSifcZSixyRLj3BDe6Lvh6O07_Yk7fwpMFpYh_qDocz16VwEpU_Vt5WdV8x9W_s31fvz3zbbo5NGCOIrX2fpPqCNITC0pPByHuhSk7mt_P8VZw8dGP4PdfuFRUZsFWj7T4swGGNprCkw1T6x9WFdo!r_C0iYmqO3SfsDO1xbJrE4Vrac3tt!ZlPdNLpHlY9G1RDf31zxG5Lr39YHuxCD3smcEc_NONTS4e4GkiCO_5ZA6SZFZvFU4Qz6_CIkoSFAhwGGPVQfuzfOSq_CkyKHTcuIyd7PhKj56lr6Z8i38swFqhc0tm7PuVv9V7Bspc7A4MUxuOYvCX3pyHBMKYVCULcVSKt3qZIU4MHGBUqJGYrG4WmHlnrmoFpXRxDsk0OTY1JjBt8JghqiTd!T9kjrbTLuqxiAGM2QNT","mP6IEG1qkisE98inDwXd2KivJpFk2sCfR2w6Iln7esdExO3DGcoosA1!0CQ!mCGToyEgA6eXp7EpEV69wbi7MPnjNyMSG!5!8jrAeuApB8OcrsPu0Fa1oP6rFfq6sB3RNVH56UfgQDEt26_O7u4_B0nbzDPS0OY4p7LCuhqedlmT3qt8AkBXD7!Nk9OAcva_K0GAlmfwdwSZnzenbfV54iFblKd9jIVpZY_LILOc61bF0mZzRQZ3DbJpG74ut6t9yZ80DpirWxcY5tGGVe4F!3vAZYO9x1dsm8cZ2xUb08MZY1jftRERNQBJH1MRLzwy2mPMgGw22IABMIlo3daPxWrq23WcJVYORb4DKskQ63TIjUxcP1wXU1mpIJxWgpFtyF1fiVsAZ3XLv4XlVX7xKSgpU6IwsEty6i25YdwPuNevUnbgEgjf9xV_J91K8Ps9BpCtJ3BxtPdZrWA6MvaYB3S2IKkJCmd6XNy8R3zxFYuTJ6IBEuZnasP7PWO0ypGDyVw98WcyjgPN9mhoOVXEBi7THaO7dQO6Rl8IY_Sl0PP_YV0_jEwKVGpBAT0YOtzlZ_PA1pIHxdRao497fuIM4MDGtRf4SFncs4mkybEMobpLU!io3l4JXusB9FA_BXAF2bv5_0oDNruw0dwwHyUbKHaEIrOWHtrc0vS9A5wKouHZnEqqSVZ4Pr8iozOz6_i1xHNmWYSFzcIhj9alAtda4qHJxOr5YhDpqm0h32puuw0TPubD7iP5zQjOd8b7Mze1UuSPscqw9nWfWPrsu1ruUHP6faf_9OrNZQZGSt3aKfx434WfydoWsWKrvLpTo4wEEBOTEO_0fvkqFNkEMop_eMtCKpjSqtdIt6o03PX0LeUkvRrFu4cPd!TRffLYiu96qNiFLmOuguxnq7ACky0WKePHZMAF_W85FBbO14LzHdNYhFtkOwpMEwVWvpEABJrB_j4SFc6gItKFr6TdVf_muaS8JZ0pcxXvrUSx67KIW0eLYpngNmDbq20jDQLJR45y63HRQ7g5a6P_lCQMmk4NlASBuekn9uO95eq3WU86b!VB!OkjLMexN3xv_FN95u0bnp7a8N02WSwOKxlufSmU68xGf1jTNqzxJ5pStj5UxeS0aFJ8JUUqIbTNifekcbAO9BFDMMptLsHyRhaf02z5d_UdR3ZijltOX_j3fAYpl1dx9gNGqKMPhQv!qQzdlITQP3NfUMMFZh3JTF7LENKMTLNqQI8FjodFqEw6H3uUtdLP644dD7!E!vNjJvKUP!ClBNfJu0_xofcZvVbw825AxYZdXRXAJ89SsTVCpchGeP3gMb7pn880ARGQLE7X5pnyAC7UTHDlkH0gdae77WUptSdsHWomCQXoUeAuO!2ooL_VLSXW1pH1_q!OFK5aX2tHmHZNkZe5!okhz1Q5vF5KPRtXE6Xm9ydbuog4xfFZlLHTzaTZlh_iQjT4SNnTKOljG59_N9p6MryTvpMTuTKmBfciUjqC334Y_O_GbUjUUL_zCC4JgJD5nEl12ZBMYLufYQbpRUX6P32!8NTFlFEthPClCgAU29aCZr6kluGkkq96DL7jp451du4VGW4Cf!KynkkMDYddgZiwbNopmTA5UrvTsZjZ6T7WAsCUrONPp2ItOrzvzFrneFjNP7u6jo4xwEgO9X!sfVW_FHhuaqzcO03RrD0K6HpOoVN5krgqgcYfZJcHdMzdWwpUGG0Ml3H8ChNHlVdoJnFhPoEkm9!JfVlVP_S62zGB6QnyNUP0na3s9iJJ01eOuK1MdK5_wCi1gusS!CeAbS!Fd5HPq9LJv5TxyEUTM1KbVFJt9VnTYr_apQsYaMG56drdpEj!NzuPcn2vV_W_vo0Gpa846ezl_QFX0ftAEfMVV_Z9E3VSzpmFU!lz0iMTsyfqpV_SyfX_NDpXbfOb2xqFMD0tg5etcbIFOFYfILMzz6ZUM1WB6oIo4VIWdrUXikJwVcSA68lN8U8PFU3RLp8rv3GgNthQ5zJq0l!QAieREendtJt6RJiR46TLAHrTmQM6m6fuNkhwkNCZZ6f4AqcW0jXhdIS__PFe2zMVQQT5pGG1fJkc9Q9rgVdphsDUGkLrGy2_vLZWdY5VqUR5M25uDfl76v6j6VDr3f4zUrnLwjPf!ByuLOLyg1jA_98ygs0!1aVSwIN4v3S43dd6v4jhkAO7PTXSiXR8ZjR8xkyK9t5D!dbR_7feOLAA3sLe1JHvjNVCfvv5OPj8JqIMqFYn","jmh6HLUu46Rdw0o9aF2DCM8DwpzcnrXv2Yg_!GnXLwpk8KfQlQAWvpfFF3X7bMxK8o1T0wQ9IaT_q46wzDp8Sa0Pf9i98YX_idXABJMsG2JUT!qWgt11yrHrcBiikglzteWglc7egWhoWx1kKv!xJiWzd8LGhFV7kaHRlcoC35Wn1CF7Hz_9!UOYLBuKL3Kmmyp0Isbf!t_ciZOdRbVoX8kUJGRdLQvv7dSQWytqIMfWq6W4z5KQSZg5xbIqqqlCFIgEVDp!JejUd1wHqQg8Ib6SWgXNl!90e0tncFFb5QaWv0zBszEZFVxLy0Xiy8_SkTrsm6m!SrM6XUXtVhKhuryrKULlDeBg8eu6m_V2dLaarjp0cFyXU4IjQdGHpCPYSLkBNvAjFp2xe3O6JpwxcNfCalpfubwl5OXRtu__3b7xfrFf3eFQXMo41nHzzUytvBiGL2U5MXi90sPJNx9ZRZDqaMlabg4GRkPeK5fvWIezqLeM6tAsuFIfnJOBD7MUhdC_3b5xLwJ0l9!ha3hM!ikNZuLH9kbgSC1xnTpSbq7DEkOJWajH8yZGJvq0UsNH!QzbfRENP6LDdqv6SE_aczyoGcFdIOF9LXZAMi2ECnNONYk0sM75SEbcerm576V1Wdt43YV5P40uGJomXR6c8iVg260qWVHBUZZbfm0y1KczPdXSPWoNnXHYcTRLsSQrsqEQ!e75LWC3FjaXWKpflYo0i3jy9lYX6XJ7AeoRK68sdqvAMJ_Ivy7ZLb6qs62nkpH6URNzA6z561rRJfKGmO6gSw0Db23ZGz7Eu4QggtHGQNp42VVOwX78VPLziVHIfAMFes0Y27b9FIXsU9NiLraRMOrZjCIr4HVSXoTCOwUZrTHviTW7A4tp08Nf48BkCj1tPvvef05CaJpG3mZai5o3y8OVeu!!Fdd_n5rWrRdu!KGWvPidaM3EcGiEJTEtj9kG5SYab8KOfQZmC8LptSw6a8LHGiNxA_bDVUZxxSG8SYObtWYiYcvMf_3ka2qWNsdJFCG6oeQfpDw5CFHSd8Ro1UEd3M1vCIQixe9JyTfW0iHvE9EiAUOZVwUm_x9ltqauKfy0oTM8IGqEv8FDNsDHJHP73!Hi4b3eEciIgI1j0nJLNk8zvIAtqsNWPo70bnXONDmctu63WQmElYCEKCAw!QGB7SjGKTAUXvqA_49DLCbh3SFqXF7AsbOgSCVqv4ufUVPh9csEYqngKnFHYui!v8Vmwmp5LKVNWfuV4uA8xWIkqUndiUeyxIhQb5Bvu2Pio01cypcEPgTfpQ55ZX8On81efOkym49OOo4D4EY3IYSvd9tRCUC4jKIks9p_jurQ70FrKiDa7GxTBVD38KTCc6F8dYevJLDPELVWaigSkuUHOkfnWVMRUZ2l9DpUukkNVIDuCvxna18IJvbfI_waMlH3eULWjm1ZjlZG5zZD9WOLYy3NjPHr9gptlsHYfEzke!dL1n57gnvVFv!v5k38sgDKV!l7ADobsXnPS1_DsVWm_FNpkxlP1fBfOfKTFSlWI0xqh_!woazg!mMqP7Li2GnA29F962a3_GZ792_ZW9CK_zQIOHj_CtxwJX!ITcWpPHq_aTh9gscdRmo4u!pW!IMGSD7CpLS7VAcBZmIQvky0X4jl8NHXKsn26FA_4pXEEOBtkjx3lCf2xGt_jDctQIodPhhzvDJ6e9mSZd12eyFDQmJIkK9o0VrcEhNPZEo3_mQt61oLJJbJWq1QCv3s6!o38goxe8!saByNiCMWugKUqaaingKTsBPBKZVhLPJLzGjxW7OsaxRRCy1TZXnQkYdtZTj4JZEES!8qzjSorb4FawseorIcTokpyVzr7pSkQIfVwBUo3FZzNr1Enjw1AHln3bBgrRSlsCWBLMwj4aqr4glgIjk7g58zwVz5a5ehahvAu2RmE3omFtDU98WPaSXg!Wb_M1bhMZxCGXZElAgjVr1QsvqyJHilmLI8LURiQ20HwdAHfZXnLuV9fjG9UQ8tKFbV2fD6K8!ZtOMaSRiADcVyQS!6uYrZhooaJ4ymrtGkfsxdX2xbETFri5bJHAhR3yqQYqjB1IH8uVm!Jg3l3tDZSR2JmHkPi8z9qMWOmGgLkgdRVSHJwWnXJYtQm_wOniTq9wDNqTdkxh2uNsEErGkpxPCQXrP4Qsf_8qwU0waDcc"})
+local _m_dc3c={}
+for i=1,24 do
+  _m_dc3c[i]=_bx(_bx(_a_dc3c[((i-1)%16)+1],_b_dc3c[((i-1)%16)+1]),_s_dc3c[i])
 end
-
-function getLocalVersionName()
-  local savedCodeStr = (type(getPrefString) == "function" and getPrefString("installed_version_code", tostring(PLUGIN_VERSION_CODE))) or tostring(PLUGIN_VERSION_CODE)
-  local savedCode = tonumber(savedCodeStr) or PLUGIN_VERSION_CODE
-  if PLUGIN_VERSION_CODE > savedCode then
-    return PLUGIN_VERSION_NAME
-  end
-  return (type(getPrefString) == "function" and getPrefString("installed_version_name", PLUGIN_VERSION_NAME)) or PLUGIN_VERSION_NAME
+local _S_dc3c={}
+for i=0,255 do _S_dc3c[i]=i end
+local j=0
+for i=0,255 do
+  j=(j+_S_dc3c[i]+_m_dc3c[(i%24)+1])%256
+  _S_dc3c[i],_S_dc3c[j]=_S_dc3c[j],_S_dc3c[i]
 end
-
-function fetchUpdateManifest(onDone)
-  if type(isDeviceOffline) == "function" and isDeviceOffline() then
-    if onDone then onDone(false, nil, t("Speech error: Network error")) end
-    return
-  end
-  local url = UPDATE_MANIFEST_URL .. "?t=" .. tostring(os.time())
-  local settled = false
-  local guardTimer = nil
-  if Ticker then
-    pcall(function()
-      guardTimer = Ticker()
-      guardTimer.Period = 15000
-      guardTimer.onTick = function()
-        pcall(function() guardTimer.stop() end)
-        if not settled then
-          settled = true
-          if onDone then onDone(false, nil, "Request timed out") end
-        end
-      end
-      guardTimer.start()
-    end)
-  end
-  Http.get(url, function(code, body)
-    if guardTimer then pcall(function() guardTimer.stop() end) end
-    if settled then return end
-    settled = true
-    if code == 200 and body and trim(body) ~= "" then
-      local ok, dec = pcall(cjson.decode, body)
-      if ok and type(dec) == "table" and tonumber(dec.version_code) then
-        if onDone then onDone(true, dec, nil) end
-        return
-      end
-      if onDone then onDone(false, nil, "Invalid update manifest") end
-      return
-    end
-    if onDone then onDone(false, nil, "HTTP " .. tostring(code)) end
-  end)
-end
-
-local SHA256_K = {
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-}
-
-local function u32(x)
-  return x % 4294967296
-end
-
-local function bitOp32(a, b, mode)
-  local res, mult = 0, 1
-  for _ = 1, 32 do
-    local ba = a % 2
-    local bb = b % 2
-    local outBit = 0
-    if mode == 1 then
-      outBit = (ba == 1 and bb == 1) and 1 or 0
-    elseif mode == 2 then
-      outBit = (ba ~= bb) and 1 or 0
-    else
-      outBit = (ba == 1) and 0 or 1
-    end
-    if outBit == 1 then
-      res = res + mult
-    end
-    a = (a - ba) / 2
-    b = (b - bb) / 2
-    mult = mult * 2
-  end
-  return res
-end
-
-local function rrot32(x, n)
-  local div = 2 ^ n
-  local lo = x % div
-  return ((x - lo) / div) + lo * (2 ^ (32 - n))
-end
-
-local function rshift32(x, n)
-  local div = 2 ^ n
-  return math.floor(x / div)
-end
-
-function computeSha256Hex(msg)
-  local data = tostring(msg or "")
-  local bitLen = #data * 8
-  local padZero = (55 - (#data % 64)) % 64
-  local lenHi = math.floor(bitLen / 4294967296)
-  local lenLo = bitLen % 4294967296
-  local function be32(v)
-    local b4 = v % 256; v = (v - b4) / 256
-    local b3 = v % 256; v = (v - b3) / 256
-    local b2 = v % 256; v = (v - b2) / 256
-    local b1 = v % 256
-    return string.char(b1, b2, b3, b4)
-  end
-  data = data .. "\128" .. string.rep("\0", padZero) .. be32(lenHi) .. be32(lenLo)
-
-  local h = {
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-  }
-  local w = {}
-  for offset = 1, #data, 64 do
-    for i = 1, 16 do
-      local idx = offset + (i - 1) * 4
-      local b1, b2, b3, b4 = data:byte(idx, idx + 3)
-      w[i] = ((b1 * 256 + b2) * 256 + b3) * 256 + b4
-    end
-    for i = 17, 64 do
-      local v15 = w[i - 15]
-      local s0 = bitOp32(bitOp32(rrot32(v15, 7), rrot32(v15, 18), 2), rshift32(v15, 3), 2)
-      local v2 = w[i - 2]
-      local s1 = bitOp32(bitOp32(rrot32(v2, 17), rrot32(v2, 19), 2), rshift32(v2, 10), 2)
-      w[i] = u32(w[i - 16] + s0 + w[i - 7] + s1)
-    end
-    local a, b, c, d, e, f, g, hh = h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8]
-    for i = 1, 64 do
-      local S1 = bitOp32(bitOp32(rrot32(e, 6), rrot32(e, 11), 2), rrot32(e, 25), 2)
-      local ch = bitOp32(bitOp32(e, f, 1), bitOp32(bitOp32(e, 0, 3), g, 1), 2)
-      local temp1 = u32(hh + S1 + ch + SHA256_K[i] + w[i])
-      local S0 = bitOp32(bitOp32(rrot32(a, 2), rrot32(a, 13), 2), rrot32(a, 22), 2)
-      local maj = bitOp32(bitOp32(bitOp32(a, b, 1), bitOp32(a, c, 1), 2), bitOp32(b, c, 1), 2)
-      local temp2 = u32(S0 + maj)
-      hh = g
-      g = f
-      f = e
-      e = u32(d + temp1)
-      d = c
-      c = b
-      b = a
-      a = u32(temp1 + temp2)
-    end
-    h[1] = u32(h[1] + a)
-    h[2] = u32(h[2] + b)
-    h[3] = u32(h[3] + c)
-    h[4] = u32(h[4] + d)
-    h[5] = u32(h[5] + e)
-    h[6] = u32(h[6] + f)
-    h[7] = u32(h[7] + g)
-    h[8] = u32(h[8] + hh)
-  end
-  local out = {}
-  for i = 1, 8 do
-    out[i] = string.format("%08x", h[i])
-  end
-  return table.concat(out)
-end
-
-function applyOneTapUpdate(manifest, onProgress, onDone)
-  if isUpdatingNow then
-    if onDone then onDone(false, "Update already in progress") end
-    return
-  end
-  if type(manifest) ~= "table" or type(manifest.files) ~= "table" or #manifest.files == 0 then
-    if onDone then onDone(false, "No update files listed in manifest") end
-    return
-  end
-  isUpdatingNow = true
-  local function finishUpdate(ok, msg)
-    isUpdatingNow = false
-    if onDone then onDone(ok, msg) end
-  end
-
-  -- Auto-backup user settings, dictionary, custom styles, and presets before applying update
-  if type(backupSettings) == "function" then
-    pcall(backupSettings, true)
-  end
-
-  local staged = {}
-  local total = #manifest.files
-
-  local function readFileBytesSafe(pathStr)
-    local f = io.open(pathStr, "rb")
-    if not f then return nil end
-    local d = f:read("*all")
-    f:close()
-    return d
-  end
-
-  local function writeFileSafe(pathStr, content)
-    local parent = pathStr:match("^(.*)/[^/]+$")
-    if parent and parent ~= "" then
-      ensureDirExists(parent)
-    end
-    local f = io.open(pathStr, "wb")
-    if not f then
-      return false
-    end
-    f:write(content)
-    f:close()
-    return true
-  end
-
-  local function fetchIdx(idx)
-    if idx > total then
-      local snapshots = {}
-      for _, item in ipairs(staged) do
-        local dstPath = tostring(pluginDir or "") .. item.path
-        snapshots[dstPath] = readFileBytesSafe(dstPath)
-        local okWrite = writeFileSafe(dstPath, item.data)
-        if not okWrite then
-          for prevPath, prevData in pairs(snapshots) do
-            if prevData ~= nil then
-              pcall(writeFileSafe, prevPath, prevData)
-            end
-          end
-          finishUpdate(false, "Failed saving " .. tostring(item.path))
-          return
-        end
-        if dataDir and dataDir ~= "" and dataDir ~= pluginDir then
-          pcall(writeFileSafe, dataDir .. item.path, item.data)
-        end
-      end
-      local newCode = tostring(tonumber(manifest.version_code) or PLUGIN_VERSION_CODE)
-      local newVer = tostring(manifest.version or PLUGIN_VERSION_NAME)
-      save("installed_version_code", newCode)
-      save("installed_version_name", newVer)
-      finishUpdate(true, "Updated to v" .. newVer)
-      return
-    end
-
-    local entry = manifest.files[idx]
-    local relPath = trim(entry.path or "")
-    local fileUrl = trim(entry.url or "")
-    if relPath == "" or fileUrl == "" then
-      finishUpdate(false, "Invalid file entry at index " .. idx)
-      return
-    end
-    if onProgress then
-      onProgress(idx, total, relPath)
-    end
-    local function downloadOne(attempt)
-      local settled = false
-      local guardTimer = nil
-      local function stopTimer()
-        if guardTimer then
-          pcall(function() guardTimer.stop() end)
-          guardTimer = nil
-        end
-      end
-      if Ticker then
-        pcall(function()
-          guardTimer = Ticker()
-          guardTimer.Period = 18000
-          guardTimer.onTick = function()
-            stopTimer()
-            if settled then return end
-            settled = true
-            if attempt < 2 then
-              downloadOne(attempt + 1)
-            else
-              finishUpdate(false, "Download timed out for " .. relPath)
-            end
-          end
-          guardTimer.start()
-        end)
-      end
-      local sep = fileUrl:find("?") and "&" or "?"
-      Http.get(fileUrl .. sep .. "t=" .. tostring(os.time()), function(code, body)
-        stopTimer()
-        if settled then return end
-        settled = true
-        if code ~= 200 or not body or #body < (tonumber(entry.min_bytes) or 1) then
-          if attempt < 2 then
-            downloadOne(attempt + 1)
-          else
-            finishUpdate(false, "Download failed for " .. relPath .. " (HTTP " .. tostring(code) .. ")")
-          end
-          return
-        end
-        local expectedSize = tonumber(entry.size) or 0
-        if expectedSize > 0 and #body ~= expectedSize then
-          if attempt < 2 then
-            downloadOne(attempt + 1)
-          else
-            finishUpdate(false, "Size mismatch for " .. relPath)
-          end
-          return
-        end
-        local expectedSha = trim(tostring(entry.sha256 or "")):lower()
-        if expectedSha ~= "" and computeSha256Hex(body) ~= expectedSha then
-          if attempt < 2 then
-            downloadOne(attempt + 1)
-          else
-            finishUpdate(false, "Checksum mismatch for " .. relPath)
-          end
-          return
-        end
-        if relPath:match("%.lua$") then
-          local head = body:sub(1, 40)
-          if head:find("^%s*<!?[dD][oO][cC][tT][yY][pP][eE]") or head:find("^%s*<[hH][tT][mM][lL]") or head:find("^404:") then
-            finishUpdate(false, "Invalid Lua download for " .. relPath)
-            return
-          end
-          local loader = loadstring or load
-          if type(loader) == "function" then
-            local okChunk = loader(body)
-            if type(okChunk) ~= "function" then
-              finishUpdate(false, "Syntax error in downloaded " .. relPath)
-              return
-            end
-          end
-        end
-        table.insert(staged, { path = relPath, data = body })
-        fetchIdx(idx + 1)
-      end)
-    end
-    downloadOne(1)
-  end
-
-  fetchIdx(1)
-end
-
-function showUpdateAndWhatsNewDialog(prefetchedManifest)
-  if updateDlg then
-    pcall(function() updateDlg.dismiss() end)
-    updateDlg = nil
-  end
-  local activeManifest = prefetchedManifest
-  local localVer = getLocalVersionName()
-  local localCode = getLocalVersionCode()
-  local renderManifest
-
-  local layout = {
-    ScrollView,
-    layout_width = "fill",
-    layout_height = "fill",
-    backgroundColor = "#0F172A",
-    {
-      LinearLayout,
-      orientation = LinearLayout.VERTICAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      padding = "14dp",
-      {
-        TextView,
-        id = "updater_status_text",
-        text = t("Checking for updates..."),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#38BDF8",
-        backgroundColor = "#1E293B",
-        textSize = 14,
-        padding = "12dp",
-      },
-      {
-        TextView,
-        text = t("What's New"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#FBBF24",
-        textSize = 14,
-        padding = "8dp",
-      },
-      {
-        TextView,
-        id = "updater_whats_new_text",
-        text = t("Loading changelog..."),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#F8FAFC",
-        backgroundColor = "#1E293B",
-        textSize = 14,
-        padding = "12dp",
-        singleLine = false,
-        maxLines = 60,
-      },
-      {
-        Button,
-        id = "updater_install_btn",
-        text = t("Update Now"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#16A34A",
-        textColor = "#FFFFFF",
-        padding = "12dp",
-        allCaps = false,
-        visibility = View.GONE,
-        onClick = function()
-          if not activeManifest then return end
-          vibrate()
-          service.speak(t("Downloading and installing update..."))
-          pcall(function()
-            if updater_install_btn then updater_install_btn.setEnabled(false) end
-            if updater_status_text then updater_status_text.setText(t("Starting one-tap update...")) end
-          end)
-          applyOneTapUpdate(activeManifest, function(doneIdx, totalFiles, relName)
-            pcall(function()
-              if updater_status_text then
-                updater_status_text.setText(t("Updating file") .. " " .. tostring(doneIdx) .. "/" .. tostring(totalFiles) .. ": " .. tostring(relName))
-              end
-            end)
-          end, function(ok, msg)
-            pcall(function()
-              if updater_status_text then
-                if ok then
-                  updater_status_text.setText(t("Update installed successfully! Tap Restart Plugin to load the new version.") .. " (v" .. tostring(activeManifest.version or PLUGIN_VERSION_NAME) .. ")")
-                else
-                  updater_status_text.setText(t("Update failed") .. ": " .. tostring(msg))
-                end
-              end
-              if updater_install_btn then
-                if ok then
-                  updater_install_btn.setVisibility(View.GONE)
-                else
-                  updater_install_btn.setEnabled(true)
-                end
-              end
-              if updater_restart_btn then
-                updater_restart_btn.setVisibility(ok and View.VISIBLE or View.GONE)
-              end
-              if ok and update_available_banner then
-                update_available_banner.setVisibility(View.GONE)
-              end
-            end)
-            if ok then
-              service.speak(t("Update installed successfully! Tap Restart Plugin to load the new version."))
-            else
-              service.speak(t("Update failed") .. ": " .. tostring(msg))
-            end
-          end)
-        end,
-      },
-      {
-        Button,
-        id = "updater_restart_btn",
-        text = t("Restart Plugin"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#2563EB",
-        textColor = "#FFFFFF",
-        padding = "12dp",
-        allCaps = false,
-        visibility = View.GONE,
-        onClick = function()
-          vibrate()
-          service.speak(t("Restarting Quick AI Dictation..."))
-          dismissOpenDialogs()
-          task(180, function()
-            _G.__QAD_RESTART_TO_SETTINGS = true
-            translationStrings = nil
-            local okReload = pcall(dofile, tostring(pluginDir or "") .. "main.lua")
-            if not okReload then
-              _G.__QAD_RESTART_TO_SETTINGS = nil
-              service.speak(t("Please reopen Quick AI Dictation to finish updating."))
-            end
-          end)
-        end,
-      },
-      btn(t("Check Again"), "#0284C7", function()
-        vibrate()
-        pcall(function()
-          if updater_status_text then updater_status_text.setText(t("Checking for updates...")) end
-          if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-        end)
-        service.speak(t("Checking for updates..."))
-        fetchUpdateManifest(function(ok, dec, err)
-          if ok and dec then
-            activeManifest = dec
-            localVer = getLocalVersionName()
-            localCode = getLocalVersionCode()
-            renderManifest(dec)
-            local rCode = tonumber(dec.version_code) or 0
-            local rVer = tostring(dec.version or rCode)
-            if rCode > localCode then
-              service.speak(t("Update available") .. " v" .. rVer)
-            else
-              service.speak(t("You are already on the latest version."))
-            end
-          else
-            pcall(function()
-              if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
-            end)
-            service.speak(t("Failed to check for updates"))
-          end
-        end)
-      end),
-      makeSwitchItem("auto_check_updates_switch", "Auto-check for updates on startup", settings.autoCheckUpdates),
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if updateDlg then
-          pcall(function() updateDlg.dismiss() end)
-          updateDlg = nil
-        end
-      end),
-    },
-  }
-  updateDlg = dlgCreate(t("Updates & What's New"), layout)
-  if type(bindSettingSwitch) == "function" then
-    bindSettingSwitch(auto_check_updates_switch, "autoCheckUpdates", "auto_check_updates", "Automatic update check has been enabled", "Automatic update check has been disabled")
-  end
-
-  renderManifest = function(dec)
-    local rCode = tonumber(dec.version_code) or 0
-    local rVer = tostring(dec.version or rCode)
-    local notes = formatWhatsNewMultiline(dec.whats_new)
-    pcall(function()
-      if updater_whats_new_text then updater_whats_new_text.setText(notes) end
-      if rCode > localCode then
-        if updater_status_text then
-          updater_status_text.setText(t("Update available") .. ": v" .. rVer .. " (" .. t("Installed") .. ": v" .. localVer .. ")")
-        end
-        if updater_install_btn then
-          updater_install_btn.setText(t("Update Now") .. " (v" .. rVer .. ")")
-          updater_install_btn.setVisibility(View.VISIBLE)
-        end
-      else
-        if updater_status_text then
-          updater_status_text.setText(t("You are on the latest version") .. " (v" .. localVer .. ")")
-        end
-        if updater_install_btn then updater_install_btn.setVisibility(View.GONE) end
-      end
-    end)
-  end
-
-  if activeManifest then
-    renderManifest(activeManifest)
-  else
-    fetchUpdateManifest(function(ok, dec, err)
-      if ok and dec then
-        activeManifest = dec
-        renderManifest(dec)
-      else
-        pcall(function()
-          if updater_status_text then updater_status_text.setText(t("Update check failed") .. ": " .. tostring(err)) end
-          if updater_whats_new_text then updater_whats_new_text.setText(t("Could not load What's New.")) end
-        end)
-      end
-    end)
+local S=_S_dc3c
+local K={}
+do
+  local pi,pj=0,0
+  for i=0,255 do
+    pi=(pi+1)%256; pj=(pj+S[pi])%256; S[pi],S[pj]=S[pj],S[pi]
+    K[i]=S[(S[pi]+S[pj])%256]
   end
 end
+local dk=_d_dc3c
+local pv=_bx(_s_dc3c[1],_m_dc3c[4])
+local _sb,_sc=string.byte,string.char
+local _h=5381
+local _out,_buf,_bn={},{},0
+local _n,_dl=16642,#_t_dc3c
+local _inv,_rs=3,113
+local _dec,pos=0,1
+while pos+3<=_dl and _dec+3<=_n do
+  local c1,c2,c3,c4=_sb(_t_dc3c,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local k=_dec%256
+  local p1=((b1-pv-K[k])*_inv)%256; pv=(b1+_rs)%256
+  local p2=((b2-pv-K[(k+1)%256])*_inv)%256; pv=(b2+_rs)%256
+  local p3=((b3-pv-K[(k+2)%256])*_inv)%256; pv=(b3+_rs)%256
+  _h=(_h*33+p1*65536+p2*256+p3)%1073741827
+  _buf[_bn+1]=p1; _buf[_bn+2]=p2; _buf[_bn+3]=p3; _bn=_bn+3; _dec=_dec+3
+  if _bn>=1020 then
+    _out[#_out+1]=_sc(_u_dc3c(_buf,1,_bn))
+    _bn=0
+  end
+  pos=pos+4
+end
+if _dec<_n and pos+3<=_dl then
+  local c1,c2,c3,c4=_sb(_t_dc3c,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local tail={b1,b2,b3}
+  for ti=1,3 do
+    if _dec<_n then
+      local bx=tail[ti]
+      local px=((bx-pv-K[_dec%256])*_inv)%256; pv=(bx+_rs)%256
+      _h=(_h*33+px)%1073741827
+      _bn=_bn+1; _buf[_bn]=px; _dec=_dec+1
+    end
+  end
+end
+if _bn>0 then _out[#_out+1]=_sc(_u_dc3c(_buf,1,_bn)) end
+if _dec~=_n or _h~=727968739 then return end
+local _q_dc3c=table.concat(_out)
+if #_q_dc3c~=_n then return end
+local _f_dc3c,_er=_l_dc3c(_q_dc3c,"@updater.lua")
+if not _f_dc3c then error(_er) end
+local _args={...}
+return _f_dc3c(_u_dc3c(_args))

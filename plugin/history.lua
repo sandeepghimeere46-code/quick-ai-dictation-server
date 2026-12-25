@@ -1,451 +1,90 @@
-local MAX_DICTATION_HISTORY = 25
-
-historyDlg = nil
-historyItemDlg = nil
-historyClearConfirmDlg = nil
-
-local function getHistoryFilePath(forWrite)
-  local primary = tostring(dataDir or "") .. "dictation_history.json"
-  local fallback = tostring(pluginDir or "") .. "dictation_history.json"
-  if not forWrite then
-    local f1 = io.open(primary, "r")
-    if f1 then
-      f1:close()
-      return primary
-    end
-    local f2 = io.open(fallback, "r")
-    if f2 then
-      f2:close()
-      return fallback
-    end
-    return primary
+-- Quick AI Dictation v1.0 | Protected Module
+local _u_a396=table.unpack or unpack
+local _l_a396=load or loadstring
+if type(_l_a396)~="function" or type(string.char)~="function" or type(table.concat)~="function" then return end
+if debug and debug.getinfo then local gi=debug.getinfo(_l_a396,"S"); if gi and gi.what~="C" then return end end
+local function _bx(a,b)
+  local r,bit=0,1
+  for _=0,7 do
+    local x,y=a%2,b%2
+    if x~=y then r=r+bit end
+    a,b=(a-x)/2,(b-y)/2
+    bit=bit*2
   end
-  return primary, fallback
+  return r
 end
-
-function loadDictationHistory()
-  local path = getHistoryFilePath(false)
-  local f = io.open(path, "r")
-  if not f then
-    return {}
-  end
-  local raw = f:read("*all") or ""
-  f:close()
-  if trim(raw) == "" then
-    return {}
-  end
-  local ok, dec = pcall(cjson.decode, raw)
-  if not ok or type(dec) ~= "table" then
-    return {}
-  end
-  local items = {}
-  for _, entry in ipairs(dec) do
-    if type(entry) == "table" and trim(entry.outputText or "") ~= "" then
-      entry.pinned = (entry.pinned == true)
-      table.insert(items, entry)
-    end
-  end
-  local ordered = {}
-  for _, entry in ipairs(items) do
-    if entry.pinned then table.insert(ordered, entry) end
-  end
-  for _, entry in ipairs(items) do
-    if not entry.pinned then table.insert(ordered, entry) end
-  end
-  return ordered
+local _a_a396={30,73,228,7,249,145,105,195,254,150,77,61,169,152,141,151}
+local _b_a396={16,152,185,249,177,96,64,70,220,222,17,218,37,59,209,134}
+local _s_a396={99,89,93,121,138,33,5,64,4,103,118,6,115,253,182,152,159,220,255,75,95,8,195,251}
+local _p_a396="i4JeUk57tMX8pvm3RHTKP".."_EbdGlIj9sunZqxFcS1YDg".."2VWQNBCo0yOa6frw!hzAL"
+local _d_a396={}
+for i=1,64 do _d_a396[_p_a396:byte(i)]=i-1 end
+local _t_a396=table.concat({"F9tODkEnPYptn2ek1XqQAOQyGe!HnsyEooTSJYvy3pRcZ8PVWciMTfVKgUyneudT!7cJvacwaegomn!JUTDxCYxjpUT2g0Vj_9YgnU9mpqkAhRPGDwVJo6Jby2tShZnBA3zrijhru!mct2aAZRBiNxbKDTi8CoFDHXo0FgLAk7OxIMjkU96rN5TRh9G2DKcYtdS8RKLZMIM7AmBH8guSu4ovAaqXNGZk0CILMRGdR6KDA67AsdIZ_harAl9ZCvp1N2oZ24d4nlQJwKszXjU_TjXOdL3hiNbpeJOajXPYUwxil7MXtoAgsGnKtkEGRUs9LB4HXD2FV_fZ7cO7TwKxcV6bdGQ4OznDlWwLhdTUjFGGynGgjzCYW3JGrm1xO7qgGIBqvd63qeYgnwSJJetIjUYyiJyBeRgKaxIE!SzqGqYDCQtYhJbnFqC7xwwculqpZV5DyNAmeaVE9jYdhAZeGNoGRqObwB49tvkxSEejItWVjHBgJEVq7yvHxl5dJQNYGf8PdajpqbvRIR12kmu0W5yRfpnWAahVtn4hsRG_3wNGUCDIQmxLUruU60OhrECxmsrF8gWKKav!6LxndDG01qLK_pda_pwP4iR936gUYvYZKhayX0szbByBfeb8r3Q6c5VE1cig1LLgmbw4BZpx5teVaIMJCEInJZJe6m_!Q1Q8ISgUlVe4Uc37gvgQHoAjVNGG_54DCZX!JAZpRiDUHhrwJcbYuC!RM6uPso2vQl482FxRICRHTNauukHfsbOhkf8EtQxHZB7R55WlbvJHrva2CHDCJd0SwQdAqt66LyWOVIAZJ6WPqH78CpbBJVDX7LFtVnHSKmMWs2lKnuv1G5X!fwsW!nyzgogeY56EmLUADDzhR4HqBy7fuzcnkVqL4sJMBZlgqpW_AQ3P3RQg8gmB_QvnR6gmn4Jv3TeFZgI7MFH_Nwur!S5ux6AwXCx97CxHFqzKmB1YfVkm6B5yJyLJXck1TVE9CE2EIC6!FOsvzl_AYbrM8do7LIsMWT_XdetQi_7zo1eTDdkMe1nCD!xwdMQeP4VoeIxab4f3siZDLTQ2awgdWU1Hz06N5EcL!uEaIGcRKsRWv7Vslegc0G74kToRM7VFcTiAAtbLvjvU6DKyMToegf8_bi6lfOXsoS7RuxEzAtPLcjCVyY4ivZTfqVDwYoMM4WxjQzx3syPqTa2dheU306brEDfCd3HMCUD4P4TabNUqI574TLxFg6_Lhhgt_0ZaxKitvz6uXfWsJHrMpUxSbpSV!MoyRfRk1GQfLxl6xIsHb!prgXDcp2U8tnTZ2KvcmfOZb5tbvpYPZ0ETOAdORDFTWP!7fCCeuifKKD6Ini35BBMZbOuKCW3ul3!F0Gg0Feo77lHFP2LItQAe8nUD5ksFkIGf1lbHWWymq7Bj9fZf13zJBmUkhVohazikuskeNYOF6jQ9IMye8YtOSEUGtCB5bCokvEQpPpTVe5b8hyugTGr5KPYIOMBJVTzg31WCNz6EH6Ep2jgQrGUABFDqAX0n!EqtthFF1Gs7bw4txF!hZY37be8bSJXCTjKCyUdkBlK4q8UVPfycbaz5SqwjmL69qoUeeNIM53ESG6OlhSq6HoNFL3Qx1GniwMdfT_L0d0skDAX6ggFYiH!uVkZyUC!9m3Dsg_Fb_bdZ3y0V1776D77qt0c!3xLHQ3Ekl0nqPF6ZSjrI9MANQCvRBRBE85OJ7IUAOJ7!gVEd0HpXGCOEibtvpoTv7R_jFX3KOaHOGIXYqWewfrtJrnZjT7gZpwwmYtpXyGr2oa!J99SZEEvGUzJvhimntrq7SuG3nF4Y3ac9I6Hy7gnAfPaj152q3LFAm1izz2nTzq8y3dckB_UoG13QuN5x3YQArc99dPf52ed0gBfhIa_RnH15pbKgUp0FYkrAzCqB78FZQzVHZGyisdSNwtdv48dNOaIn74IZKWCmLQyZFs!sgpP6DAQnC09VWMlZueH2wQvuR0PUtJe47r81QiBx6oemTxc3ZEYhB1xSVPrF1TNzFbr99HfSjKUQ12sMNDQPHfwUNWaPS4V4RmDm3vP1mHgvwCwuDBTkcs_ZS8BJJ7taBKSaD0fV3o0AC9lH8ct49L813l5!R6yBIZcD7!TfuO!!EN0JFAu8Sqq4HiFy8dJ27DBCPpkh3C1G!DzJ5T79HvIFoTyUuvSjNs3CQB6vq3h04PxMIYIBjvQWqZKFxdDBGhRO6Hftc5!ebykhsAWyxVkEprVEzZCvy","oNVupzlCxXnDXyXGvwwkfsGokKeeOWYr3mySvKmSRlP4cn!Sw2Ab_riHZtNHbXQZbPWRuAw_GjnDMuTswihgrFmI8cC!p_gftPhVkifHETaDWwOzRdWdMdnCAgsRcN1Q3jUOSLcSXqJkyWdjyMIIH1kqgXl5_kq4H7cGDPFjUXri5HZhMg_hqtsGqrg84epBdbmKih05NRGVCMhElrxgYUxmf2fCAoQfK6B_pMmMCKAQCUyRR2Xqm2TOM9Dbky8imvbxccjO9chX7gaqDNa5V!7ALDalYhpgcGFKBWTVzUkga5r!GzabkvMbKukJDxud3BtDFkLJLCg4PmNMoE!5LwykpqqGNw1kIbB2FJChd4nT1FuFIEwL7byWGACTILGDmAqQqJYlKtBK_bJ3_3UYEAw9It9LrgOJGSpBjKdOQ739SuzTvbmj6oovlSOXV2o!3oLcXunYzde70vKmlqa7t3rN5u8JDdhs2aLREbRTXDzELkAsrezUL4EqzsF4m5aADLKCmFemO2c9dxnRoCNxiFM5VL7wzMizdLqGXyHTqhaXwtnWoPsgvWS96U7bWbjxgoFlkXtYLsHan_jzXjBveJtyWulspKGgLGzuI4ih7dc7kJWpT!DiBPP_pzGjlD1mlOFhEe_OklQwr7T2rpu52BIFTRZqm_N3nLQEuDGPtU5NAtx18ynBmPFSD3eacEOLmGUnOCL5Yh8V668RKV57Zq3rM!FqITSTjUamHW!Db0xpIjxMliKBP6PdaB!BuIphQiO8!MYMtGI8sKQcZjK1Uow_nH3MzQWPyiKpO9EvJCF480xp5LaDbCoUfCfuM8HDJ9Gws7p34OFIBrlPf5gZGRr57JT4eo8uPkmU8eY1_SVO7FDWel0M28uG_aIBcSqgby2UvSY3Gy8M0nozCFNTvIoTiLcUe5tMeVziMZwupJfIfTzCDC3NUNmu8stGh8DSD0_S_Z4y6k07q12VpM_O_wedU!iv4BCCL8X0gQ3Na_KrSuvG9WG5w2dnFqwA!2JgOwOYEAQHmuQzHSc9tDSXXHTw34u6P1emuJSGMyo6JPu1McKkE!xYRSUEqNgccefl7h6sN5D75eoYqbUpupQY5Eo30zZVzNYEwtF5Dit3c2KcJWx7tjT27N5vugYRLeH0UX_CEkriZxg9iuBpNCrZcIY4QLpTAbBeU4pzxc1kmG9tfsW96Cq_scT0Uw8s_97poILFIQsKINeZiz0ZMGqrVdUDhN!LJk3qa4wRJ1u_qPHpV0k0e7C3I76tcMEjnlJap0FwR2IQCS4l8TCP5K0WWsjMlpuU0tLuXL1If0ngaXZTDvLQjCFTgP27cGlzdkR9wB1qY9I6JSbxnBh6Nvm5aqkRLjH8BM0T7oOsPMGmv40B4eY_0hpNxaCjV3IjASq0gcqs1iWnKzsYZuxQx8FtM4kId8rVsfXFAnR5T_2J1BfwiVtrB7CmCEwlPX!1EoPewLLJ4vXygROiWN!DgXBkZ4bVmfxdY8hmVzgTD_Ro8D5lXpKxpRHguAoLJb!O5geeDIjURXV6xhJoIeu2S_fjG8NA2_5FE73E3Xor3!LvImhb7HqxOocG0USyvvVNjMlIIbPbcOEu9HtALDH_RODepAwl6bjhXc69unUvn2x6MLiZsysO0PVY7SzvTi5nZwxeFHsUF0O8z6HKfFQO2TZtbip_sORB8F5xtmPXM9t2H345HbPMywJFglax_5zSwzCVNFuML9AVcwuPt7Xa9QmHXCs6JLXYGQELQlP1bAILWbZbZLsQ9w2CFzVEGH8O5OO0PXPgEkOGKgB!gwpLwToaNU4j23MJh!3dsuNsTyVsx6EkE!sjsOUPPphIsGYvAi4U_pIncva!esgDiWmVj!x75p8RgpotO_wDzqaU9_SfzIzLia8KSGLAvz40i7sgPit2sqjw8k5S0sq8lrvKRpG_KAB0OCSFmviYqmMkMshZ_oTZD88U2ogU9xSwleKR77U6whbfGKoRdklo1YY7zGD4Wr3d5iaR6TdoNMDvGD40l2rEeYhDIXYoLoHDEVvNQ6ZBsHU0qk6H8NmePl9i2yoS7qyDc84eb1rJM1XUypznwdvQlkLkAqSIaOTbjuK2e_0forLNMTQfS5fSN5GDsWdlIrmU66t_P!0LpwoqwJJEgIr41vtbSxR1vXLAZ28yCwgfV_zDMCL9_JbAVRSksXbR2FzeDnyE0bg8MWo7d4roB9dv9eLoKVaz4fNgG2zJHgS0j09C6o9ru5NDMc1fW5TVOPogOQHlGgwEFC9d3Inn_IF8UWUVWLeNGHUUjFMXo1pMlAFHwrLoLanKvKHRbfLGQ!BnFlTxfEddpaDxQSn1RZ0fGRZNed0Ua!i8NYBqcmHU1kE_sO9WeEx3FOiRr5zZ0mJODMtAqW16YgEoDcQfimSJOMlE1DaqEhbHjPAlQiVBxzGTlGwOaf8d6KdPM4vtdnibWlQIvhxWEbYZLKjeQKTn1aemkb2vlZEVOBLb3CKc","vdw2GjJx_SMiGaM09EU9ZMjPd5UAZhDAfsO8Wg1bi9Aqu9AVBXZtE!9I2T0fjziuoHRDgNQnKoK8Fk1lOhPyJ4ztgVUheVI4GLOpiaSRr_OfNH!U4kJ1phxJBnywSTbnKQHqSio5CH30jAdlqqJZnSlUkMThi2Tm4oxjKA6!XLXpyU8bHOQ6wAAF1K_wZ0zp_lt9eAX_MNLZEJI3I_456ip!qclGcGaIfhQP4wTBsBGyDJrvkMMxhNITebMDm8du_gMl6Gspd49eVLcBc2RxkUT8v6jfxlhrBPEn5qw5T80kjaD5WM2TX_deGtJZIuJrdFQStZWdvCrrU5!ll6D9dFDzh!sSsL0ZESVOH043WED_7nTfm0uBB7wCwgzwavf!e7r74lPPGCv6IRioV4a2h7wNApHW_RhIREJjB2fJLqdXxwhLFcqjGi2N3koj0Az0yn29lQV6lRAFcyxtCeJLSBDPy0!XUoxazEuFTNxes78f05qDdkoJ5rT0jy8s1d0KZmr2h0fQs5J!ohP1FSXRbRpqZD8!mF0BUAmhz5eHNj9wJBYjbOU0SWqcJlRm3TfYdRE3A0gNjUNusY!mIvOa4Ia_ePyoWXryI5uw4Z16Ts8S88KoE!ktHOZe1Znav4MVvQjIzOo3!M085lFeVdB6TLQwJv6bmJmczrS1HJt!PKwro86ePdBzojmT0oAz9K47_C87CsXkY2ttcFhzYQFruEFcZOMCaotTokPvS9d1!WD6U_J1zj0ckjs4KReQDWGVxwU3oWaH2TIFfMv83Kog7sfdAgU2zDD1pieLlEdJ9ELUx3fiJV3QjMNGTrje62r7IeJ3MQsfnoFVDM_dxrNzK6TJ5rRVRWXTnYEwnMherjt9q6DZelGf61X4kOZ9BbYSrVjui3Hh!X2ozHS8xtsUZo_QvlWzsS7SwQJH2MIyMyGcd9u02IrHrUkr0JVaYagcgIe9zjd6MYz7r9xIC1cPfI!6Hq5lepc50EMdzIBKomqjrT35rTJhpP5qaHQr38ucKEGjmyF6ZHUJ4C6tUcPf7Cu2f7b9p1P3MHWrJzlpeOUM_HyIcB0ndWsCl6Zp7Sfvm8ZmRpmaEeQnk0FsG5qNeGjpodKFiNbwXSds07XGCYZ7LRA4_CRHU3OodL0gh5LTg34d7pXpTVCsg!sVekIv_lY77GJ9qp1AK!6pWUp0uRpjZqWGguf9b21hLGAEyADV!gGZILdIPXIxNBzHYorLPDXbDnalOWBRSa77cVBQOpaXfM7pYZIMR4CHltaDwOCTO215AScYIuAkYWOwC15fML49tFKQ70Toio4nRMLlRdKb2WYeS_j30MM3vNsxNM1t0uXLOvv3d9Z42EmoR6qlfnCde_DYJWFxSgcpnhbo_EcreOes8BHuAYj!z84ltkFvwCJG_CUuIktsx6YTyTEyq3t4GNfmrThV90OKsHx9SSUHHlPWjZOdPVp4eBFu!n0a!87Ulfjgw7b89TlbOMuXbKCwQCnL_gJNE27_ION5og!jxWiVmOyquUhBO1M0kQDEXkagc20HJ_j0vZQcwBLzqBWJYBcHAtNNy3seZX!tHp4L1ArQe9cfyV3tvrl4Gt1UpFnrGt9wNRQ_YL!8nSU7hRnwoRDRXvacoqbzkiOGpqJ1tH0Gg5mn3UygHSHUGY2bgj46dpMOUMCEsqaN75x7Fu6QuURNb1IVmCkNBm05KJed95CdB1OBT4QKTRUmCAWge0yA8QXcG9nsVciWOwSxivHZZ46CktCDReOHUvSDCLrH8B9DQiZT9OV9XR!8zxtrkhUWSNY9!r4iqzFjDFa5OIfYmg0WwWNghKI3arZ3insmqlMi0maJWNW5UqW8NkFNPufSa9VBdp9_BEsyBr281eRmMMw9LMFCjmDBoK3GItlFE6wvAecxxomAWHrXo3!9XO9chPNP9Xggj3a4fvJvx9TDrtvyeGMxDZNBrMW6zmqx886b9NOYsqKtSQIcKynSTV20g6l84lwpFm17CthR28MYWOiWbgEQC4ggCQZeQMdoCfLAFpClZSfGCD_jhHKIRafoF5VBxkFQ3py69g3Nk8kWtqCcfs9nvD!o82rgUOTXMlXtBr!ENUxqNOsoZoKetxy545fKnSbXKIgghiet5ZYs9eQj8ZlW7HDD8bFHme1QR","IChqWH3CxdMC!DI7Sfgn3ezzPJZugPai4GSmSfG2hPN3rYIIjvKjOPBj9C0YN_m4iFOBvbSG1i0X0LYZrnZIeuLjtHRqnG1hKLIACwtptZchvabaDW_iUR0F25hYHFFLv6M3151nLF7GtFFrC3rgLh_10fPwMvSVQfvpoCol0VSWF2yhm0gju3a8HnGUUAFZlSfJpbZIK8tcaI!oDXe4O!H8iD5TxXUj40fk4s23A6!Ozo!6Dp6I1mEwZ09RUQ9jf!Gzyy3QA0wVDMuMbuVdOvU6s94CyVFSBEr1NUlQ51JaUY00dDVSfFrqtXPWV2AX_n!gn20dJEw2pnwCQPCyUFHByHyVZQBbKI6DoDRdJjrvEkhUC6r5ER7ckB3pYxHN7fCmYJbYzKWhAfgIDo5!geaJrHTvHOrTwO3BPz!c1a4CAT3xa77RO!EM46m1!8uhvBeWzCchYvBfGuYkACHb9hwRBvtl5PVCnTUJl_xNrJaAMH3wtuAVvRo6BbAbyzguA47k5Yp0UjAi7S0_!miE6CbDs0MKj0QguqrRgS2n5nSzeilcy6R3krXBEfxHlxHgaJWQyMzqoV5K5yh98hN0XoWVQqCzuxI0u9_J78YBdyQG1DxNFUHFrmcz7a2t5E0rTTwGezZ2GwF!kO42ZXGcs9K61M6yO_l!LSBCw5JghDmhMGxJ7QXW0WnOKxxAhvhPXkFYQojCZsdmNog1iK3GEF6sJ0LJlzJmDAUg!xloPs7yDFLcnaaYIAf6IMc4HhMRHuv9rugRHErsSO8Lt0W4bwAE_nEbLFW4_t!5iq5pRHG2pVHJAI4BCk3Sr3xdv9JJffDfhWlQFazCcfUfVUh03SLVefKwqS!578u2fbN!zklFp4NksGMlvGXJcoT2AaXbrfbCEGfOI!Tod!izxkEOAb4C2Vvho0Q3pHFJZ0JxFGJ7qqfRA5vtCE9p7zVNvXcTVb39hdXG63vQc_rvmQBhhiMcKssnv61CBvD3I3N!KjhXNpS!j1mzG114yswSZwhzdn!tlQt3qiLVTWd6eZ0_qy2RsZMFdA2W9nlYoLcDkhFjy62hAlSz6JMYDV4JMNlw7Aapo4zTuKT0eekQkZib8WkFgLUIDaYnrI84mgt6JtKlfNia3F!ZSbdXiPGkxVg5l5vq8D_lBbt7j8u8DU5Tcr6wyQApWXcOxsnlynTG0GExby18C6XuutssLtPsWhFy1cPGjXuqxr43dl_w2KTH57DH7uhkMha!3ZegjBje!LwC_MOHKArsDwQ!1Ga!BpYX6PtI_uxsoGZ4wAfXy3v0dudtYekqsIARG5KCGqi1S850zWUPeMPsksP2Pv!YvilXxQu3Q0M1TEwqPrmV!QG6p10B_BLL!LZhb68tJEo9L!Wlw5tU7Ro8iRl9RQqN_MR!H91SAUTlArGhlPidnm84OH2S5hePLBdvWHkq!4RwxEr6RTCkBrlh8pyiWK6!jazSI7A5MTyBls5HgUv_w5vti4qe_RPNQa8ElzPd!AbxZXRTMja5nAsVqMgLZsUdsacXNABN2qe79GlWk4QbTT12KJLESesZDN7BCUH07RRWtvlzt9StbBCwYV5TfXjcyvsCtGXVtvuU88svJa6oOb!EFxXsSPqnktmLOJNw3YXjCeJfkrAekQeFJ1q_vfxh!xBAzR6CFE0YvXh6aBv7cMYSirWzVYYypYTNzBndkK4FDtdUZfn1ZQvuPpjU5Tcoz8SHSfoaXMnf1T4xdtqdjgY_ZWg93IBoYQ4mFduagsEv6mic6doFZqiwQ6mhvCaM_1UjRwyF11CkDyf2hOr!JyeXXUhpdWTn3_lYTCuLmBnpYbSAn!ACQTmUtEjhO2nCbe2iDAkeRBRo1HL6LfQD5DyFLvTlo!5eRMZJncpsiaDYcrpbR3XuLua8_kudc0OyCfXXj8hgnz7I2fRyfmhh8ZFuL718q7RRaZZuavvxPGDTTlPjUcShc5wymNXAMKJ4jjMC0qkzJFBvoD5jGI!R6YNj1zbqn4C7Asd3tZMPqEzZMVTpIByC!es5648gBL6kEzNnAEoKYt4wTj3nK4avO3gLQfHPhRC9eEMTsirFhd_golUUGU922FukE7OpFgHLmqFhu5eaa_Jlg0b9mhUvba15fFH4DbWKn","oEDHxJtM8zWfzOYoMKXUqEfhX92vFhPQdNZrYuedMKcNadyV3oxh4T31apWcbMzvpBkPLWsmRgSSD_gSuO_GO5_zBjt7!txqYbdEl9EbATer_3C3FLsdSZve0DLPp1FBxpxcACRcCG4YFcKYFvtg8rEW0LI5BLVkldbDpKJBjXE2Uq!Woup6jS1QWIBZbcuqSHzn1zfm96m!wMgQj66qxEhEDYMwMydLj!uwruhBoOoqLWUyNagGjdOx3WAySz3mRqvqSaoBrJ3H4T6o3dsICB1MCl9kbiCXxEqpYSv_jj9FFgy5CWUmHR34It1K_zeFrzSrGQxI7gixd5v!eabHlxm4SR6xOKqqZacEf_VlrmFHN!IIalFYAvNX06JflLU5VW2BRit3snx1XDaqJAi7qcxNLkTKkmNpcSHy0TFwnvMz3xf6zKyHGNRWjow0mDt980!cEsSXTGdxPCK_b4a5qWkBK7qMirgYQIbvXd5KVMlXMpk3AojWbZt!Eb1zzcJGqrcG2xBijoxWPwJFZYit7!szPX0Tt9o19r1!Ys2a6lDWus5IzW42EMZK2tZ5Gk8m9X6ACEfRZlX46QBEG3z77CF!!BEJJSi1OURFwu7EjbRMtTWbjck2zM6AmChg9rDjN11qyPau0V3200NdK9hnRUe9etf5jGOmrWE0UvWBRZZppKYhywbObDkqj8oWnxgQeZG1M1O4rYbL5BAmG5APh2sCjuZJqfvHJJktRcrsCEkAWINH1cddLcCTRA!6gLQqpYUazDI!cFppNVoJe8EDhiwV!IEngq0SSQ1cLIA2oavfuI6oi1n1aU81QzwhlDb5ZPs7vBqrrRZGbEBdNDjuP37BDP4oKtgaPzzuNBbgp14PPsh6!xPddcBx4rRxFn7paAiiBLfLHCXy7PzFe!zc3vNsnvyGV0Q!ketf3RFvyOisv8hL_N0lEWMxDNzMS5rCq9pLCayjCAWw!dGMs4sgotaEyKHfZ6KynZqCb2XewiSp3Wxy2fVbSMT1uL01cn4U8A5lZDC!a3TEfCtnl2W68yVSQfH!5q7rIduiGlOudsO3hONq3P3Y20ZtpPI6Zf5iPzm6A26lX2EzRi!94DVlpzzIsfTuRHmCjKv8flT5RjhD8Zd!pU2RDr_yun0_aFwJoEY5!IISmkpkFLR3vjMjkSKTSpXhIocNlZlCAoB2z9AyuhWbUl6!t1l6qaRwrxKo!CVBLYcQqXU4preholEKaQdd!F0mmysr2lwVC_GhJU_zP66q5pKMTCGoJctYCdVMcr_WX3o7P6Noa1GdybaJ6nLG8Yxg5YnT0zr57ZdXlSVOrpVqjen9_pzMVvqKS6kJvMrRjHGbyuk5h0uJ8pHFQCmh25cPrSAtCc_ygcVcTDCEgdjvBNIRPq7cDh6s_05z7f1ojvZKWf!63hQPuDgfcwrI4fkCdyazD53XVew!KpD9aUxAemkhLyhHR8ik37a3DP7Mpzv!7yD7l15senXnFA_xIPVW!qI7taUcIa83MbZFgF_s_x4pyFXSsegY_lS0bEhQJiEoV!dZFTnhTpD69T66qE7V20uq_zf690gDocLSzmVutH!c3yGqN8L_y85MaURG0P7AidDOy!Eq4QZ6uUSfZZuvrbjfF2MpQyExaTYbmcIH!LJCB8HxeoVjjYe1z2L!!pBhkMSQHCTWkgT94TICxHRTiU4TyhziHg2OIjXpoJ2XRU0a7ikLpx2uU2qjoNNCYacSz7KPdUj2ZOgJW7YARUbOII07jxHDEEwj7taDLDoHci83XEpCRYB3ZJExvH_isF!X1ZkX9Za3lhA27ERcfQEUGTOCLQDHuspg6uuIG8ecmcMJNpeONjUzuroJyS6j7e2N5NDtJhGJhEP1eyN2hu1JDBSDCBNjbKMrAZNRSE0O2zaOVNjhM8sSRNf3uJQdgx9KcOucj1LskDq5bwyu31b0Pa!y4sNvtr_SLQUAxKHNVR3mK7WPYM3BSPiNq0uZlo3JXG4f0nJSGuWm_8oxs5sgP8kduZ_TClVnqGJCZHoCTf7oPL8sjdGZhWnvji0ybwpCx3TN4YhCFOM8","0dui4z74RUZ5E7PJ_eF6xn!h0j_FuFaCq4!ZtNOPwDYH0MU15Y9MXdqXPjsnyD3QfNBEZ0Q0RFvuxGQ2!kani6KteQIF96ycPnpCGtnhMAPp9BF_0TLX!npzoJA4nm!OAU57RAl9oBm2cCP6fF98JdBwlIIs9oy3yLYXJDlxmjOtN2I1ERDAyDCrb!yRkTiV4c_cM6vuJKxw87uh4x6biSqddQJZ6aw93_FVbdTx8xm0auDETCXokz1fAbG5FyExkz06ZIi3B_bBLF9_5wAOH_JC6FIQ3LDdZLk0U7ndeYdEkxDCX44oov5yEb6O6KPYgZ99kn4AGMarGM0pOGWdBawuTfvwzVQ7_QvbfkVUpukKkY!_4yCnNtVPg7m0QI01qNzKLWO2O1LT7M9q!Vd_oGU8e8oz0tg6DKD9hWyL7dvRDOfatWG63aDdzdpDLGAQGYQcCgtXuyW57qOd2RbDFXAhimfEp_0IJ!orU95C5rrF_gg0CSVPzuUh2NBcu24FNe7X1hhinLK01cuwiDPCpUi85szdMBix5fxYHhefKADzHKwPURFvUdEZCwt9C3SHd_AMlt8C8_bj6z8UlQ42Mwl0gUrf5_8Sz6hD5q3X9ws0U3q1DNGlpKh!7Bhtnk0pmmnoX4TfPk6zPNze0xxRKhyWcRmqUzY8MTQdNhPzjrRQQUTVIb1JEC6bU26k2q_0vYg7lbsLvgRLNcf1SWMzoufIwXXEzNeXu8RwAU9xjFI4POPs6OdgCFGrEVmNBfkNPXeLOrBN0n_EgMd3gafn91vyF4bLOOUPo6CmivyaeJpcI3yMnZfFaCrVmylWUtsEAyp1wjLbUIbYx45bNqBgFri4NRtAd!wbszWSDJ1oa!1DVLJaeN3RrpcpPFCS1xK0ZcYqeZnK5EnsNxiXgaQRpZoDb1G9YtpUTLZBPJDFaFYMR1h2DnB0_UaUdGRZfTrDcIzW2Xh2slq9ClN0i6lX3m6xClIxIqdAB5JP7Sc0zA1Sy3bd_sq57lc_doim_X_xqVPBe1seN2WS7yr6OerHspiVIPz7Asm2e4ME!ivptY!Sur2AD7yyiWY7e4fij_C_PPWmVdCpVBphJINteJVMS6vXkaKwyopG4xn7ohgHM4I1Nyh8TW9Mob9q4!V3681wyfK8uvCODTZpK!sqXQG3Y_k!uwn1OS4J!Clp6M_DzWVFKnc3A8OaSUdgGL_!WcaCu!dnzLaMRdh48hx_bnEKuYcPdgHGH5HjJH1!3Z_UDzqRx5p8kbZHJaVdukesQarNivmuS3P7r_uq!Dc9Z8KMTQI68sCg4qsdXZfcIX7wFdZREBR7V349RjbW8p86CSVrrizGUZdrdP5EoHGUNoWuh_k!4JSKj7PGkMsU!CRGHrOVaD4kYL5YD7LhPqNf!f!IpR2ND0Ppk63TL1Iyyyvo9zNHNHPt7V6SwjuK1t278iQESLmhg1_LMOi4palMP5lfW3!PfGxrXVVfbB4zxuA2YQQKtuDrf2rSDHHA1rIdSC61OqYBouGzVsb!AbA1VIP993l7PEJEw0zoRvlymczk7iYg516cz0!ed0TR_IpWKm1eUQP2Stsv6!atLvoEwN2HaDrc5egjasyEReTBYi3SB40oJ2lEDSd1vtCsRhODuge!ZjptFxVVS6W1_J0SmQnSgZptkNZhkGt_bLHUHrLRc010m3inAL!AEKAWZtoJCG8UPcbtaaXgKZhfOpdzkSBN_IPJ2Dz95ZXTcW9Q2gC8ub4iqQFJLQPmdNx8n_Cc!AIs0nK5IUdcBJxatRCS7YzaznjPj!u1SRFy!fWvDWUUw6Axo2t9uOKQ7agTGI1AT5YQ!19nqXuK_X_G6Jv1Hq!ei1KMSgBYPM5_g9RcKguGZoQqf7jZ_D8S8mPb9irPrYL8g2Vjqfro5Rb7PUjmBpg","h9iNEg5BetB0rh7VlHESH9YB!HHa8aPMEjjdL2qG3Mk5nrrFmjYhMGCt9otoObb4_Urr4o2sbBTBq7K8TcPr9_YvHLNB!vrPTVns0zt8WZFMDPynC0PHXDP9EnP3s_4_1T6PeaQG8KFq6dckW!LmIH3lcT88qaMdh2mqv5ZTJs93UM7ZD2s1RL_CjWTV0wp7BPP5Opwrfdam5oI9CmzUbntVCtpMx6cIC3pcwCDD90JE8dnUeo0kCDZK_QmK20dPaePgi3O8U9iTVSQ1XRXRldTcIwl9zZAwjTXLMYlmUGJ0lFVULKpOVzeoa9YSg31GZyofyLvnPYlOvMaOFt8UK0Jp34W2oZLk0fLzk7FB5smRdh8WxIeujJCYDaIW9HwBoIvG0kKWOT7D7co4GAMicst8YmbuBQcjgU3DVe83azsOFNmkZedC5jzDdLKbeEuo38CIVDvK1PdeZIEBNd4al_Kcqic33Mr7sYzbAgoFmJ58INCvI5Lysh73viyiBpnYVyKknGK_LkjYBl2oW0i8YoDqFxfQ4RYDaohv2vJ1WqSbALjDHYmTkyTMNGtB1qK53Jouzj4Ils9ntGztQOc3yRGry9qgtcMifodHWyUUEU8njwZFZ1KINHKdC0PA4aiecW2!ueagKTUfQbv7tt895PKafBxdkLjfGaFWPd1SHvy6!_cN!THwty6iANE5y27VNYaAqRnZlqT7r0BfvLh!TdFDMkfecf8G8zn4USijaSboTAi!v5ASF4xtaAddYwicBwmW00sSrPsz7TRJZtnq!MmNH5qJ6pHnSC8BA7MTus1ONgZRpBOABTYHEHWv6yn1FtRZ66V1xV84zeZ!IekjWD6nwJ2GusatW4jfagccZFMbrhzh6XF1GQgZUBhjYU!DXWIcIPHAvDj1YhrgPa2qu2SRc7i90c2Pa1uY!5vZ2o9wj4UFOaNTBwwsR2Z3U9FA2ynFG8FeezUhUig1VkYjqq7LC2Y7AEXvqgEpWnSpGFFrbkXyR5SZ18QCRLRNsCp7Qa1btepFmEz1kiUDyFP_M5gPdOw84flAqoLbD09sS5l2dg2nVi8Q3Kg7uprJeVZH!Sr08qsXNtLt7AOynMQ9YDoNIt41A8zZHKkByjvpydfqSvUAfDoz15HN1r2C8YKA7aqk1b3Ak9qHxfTSApZgH6wXIcxlO0QemKvZdKzJ!FaoImf7xOjlXacYbkTR49csoVDaCyujIJWa802WmDwX3bWv5QGew2vrlv2q12KrDXJUljaDDfOtR1UQ4pnu9JsleKJGvNp9gWAoMHCf5UiXWNTtISQG01ZiuW8UXsdJPR_59XVfK6Z6q_Oml8MFCQAkz_Jxw!24HV55zKa1hwCITRt9T9FVK_prPvSXTXO8w87de23LMExZwd0cmV0jlU7xoRdbb3mW6aP142AXFlk!4DCaDzqs6rpwMcs13KLXBynw_AKOVziZT1MLCgfnQSKf1EdHTNxjwofQcqSO7SnbBk51OEjpjU25xtVj0mEBxwF8EvcBRVA0DfWd0vX64B56I2AeseWAanphA3A69xhDTLVHobJGOJctvn4Hr!wSke3_c3Y_uhImhZ8UL0cG8SGXR9dEVqiCxw8QcWV2ba1lDZceU_hHHI!NotqaQAC3pyQZHTrfM8ixfPCKcAkwR67o4nYZ7qpj7_wDJYWUo1SWkvJMBCF_pc6U8AQ7ARexnZRtxjjh9SrXdwQp5TxPv7keB5RxTgRvzQV!9DEysgq!xjpaWk0olPW1cRgEt7FpntuFCKLXAonkGrdv6uVbrI3cQxH87COSi8!WDzKbz2Y2nZoS4R8noC0_F0Vs4ZqqM9wK_w2q3D4grgo2vTkWNifsl0!HExBfslDRE0zf2MvI7nqEB9T5NZfrJ1TjIlM55GwZRIfOxz2_CPE5kkGwyIOgl5YfiRKN3IeHteVrBOKN!ke6hFQzk4QjCd4b1M7OAEOIzHpyKzH42!XkY6tupuGNZNPCuFvkqHJsGle6lumBvBnJw9yveLQi7RkhbCVzNxfyp5vzOBrzQU9iWcmo_3A6drRRXtzGzF0y2oo9rl!rP1xdCAXLmp5aJGKlIGayca9pqKUbsEcOECqUQnnovvQRwFHa4JfIxdlDHm9iForluU1z0qt15bn7DdM0HzDF208bgfRHzn3NJ0GtD_STr6n6dodwAprq1HSGXjwCe_!7k0QJdaU0mss_V9EwxmJ1cZLBzt_o7E!Nm9hqHf0sPE_wQOEeDzkxplf7aBLYTLBbGpBFWYNpnosXgisYW7u5BGUxvkrrr6Xi2q0s5X_","_!sVBBh87uNHoyerXOp10iUlA9BcbZQjfEDrGYta!CT3WKJGoioGWJ5h1fQfMT9vKxX4i9776uyuZ!lTRuht9g_5Dci2Dm54DaQt_YLWd7fDKYMODsWiCD3ZvqXx1xDJ5rf2xlyPeWx015Xr2bbX9U73yOheXALI6MMBH069i1sUSks7zYmUdcyLiN8MGdUZPVZvvbuUgkrtuAJ23lF8yynPTtLB81qg13cqZPnSsxIcUk9_mBSXoLuphxwDBc8lbU_83crqMOZTmW5cZHezbvqEMS4YUHdvzopjp7KyfnbZS5owumDMbGRtEhm!PVjTUnNa_y8kkNx5qFwYcaxRAfi9AtWBD7uNnQmzvrV0lOBuzENOm2vAkI3fQkUqJWaHzu37DRmttclYi0zHZQT3PXx80ykBCgOLuR1PMnWTCPdo4IJkhtKsJ6BDyePQdZjSCj10TjSMlOltMmiErs4ts5CQOP30P4P2xuAgzmYc90PoYg0t6hH7w3TYAcf1OmaVxoTQ7dYXWP_iki2GtE3byKH4l!qxHugEMSqI5HrCcScRzfHvYwdAyTskcsiuOhI9uziqo5_jvr8YxlFdOFrKVRf9H6B410OtB9z3CdQA9u6IcvbuzreQhlPJRXLm7i8AwbuKQu7Nl_IvltQ41WorRrfXWuXa9zWbXHhze4dIzWJtWDzy0Jdks!cBqfT33Au_07XDJyzT98V1_sJ1FowlGfcQpO1HVE_I7xXQznbXjrDx!U!YDxNO8JFgpNjOdzGa3sw4IHKOWKBtn9cCpHNVBSXtGtXIPPkVQujFVJWcAblImeFSOBW6Kq3XItbEkTStcfDVahznV96uKRRHeIg7Z2FcM50P_3AJjQRYxbZkdlbBkfCG9WYqD7MfETtdZ4MoVcg9B1yoTUgcgDTs0sUy0pFA!bVzV!sQzW5tR3k17TdKI1KY!IeSJEcn1BS4Vlayf9Mn9qE9mAKFKIldz73lWLGy1B!20JVmXt3ixTDiH8!MHIOPW5YqyMdAMa2vATvX_B8faQsIj7h3sG3pL3QzPrPqjaiX9KXLY4N3ic23Zoolw4md9NaxNfWLucJQEHaU9mVPASFpVKHj6uMeDM3gdVmcFXbDqLBKtKh_Af6Iri!BcoWeKfzCPv5sJ!bsx6kPvaMK6JIlHChjGA4g_RblHkv5Caak8uXLpDV4RR2RB6qD2OkBBviV54N5DK!7mNNiL5!Vs8tMNoqkHSyRtHo3dUuQD7ig4d3PYPofhCIOoh2wqQanJcYSlMxFa!DKL8IlCucdOY4xX7pVhWD6oNBpmiWNL_ave_!KyzI4KV_5veooytioafFsVWB9cOeQ7RIj0w5nAe54ynwaCRoYoCMkWStaPKpXsz1OURgdPV8R!Kvohpy_85SB7oez3mbDU6UzQyG46uyLD5s26LqAbiIou_wHbzKKiLjkSfmoZtyxbN4jr6WirORTM!EtV2tVLjN4oWIi_Wl69MKKIgF7QOOsKSGYzvdgdzJ4D5LfKy9HMG2T29s9gqNEe2KJ7HRJVTmHWN5ZWjubp0d_QFh4L3NcKLMIHlyctQcRUHRvOffN4aT9XP_Iye9R6wyzBlEX6tYUaeGieHU6zPmvSc4VwCHFn_4KMWm861W0CqH8ifShjLN60Cz1hpQudwfczAcQVJu_O25LKTgilrFDIUkRUqSNHiwVn_jjba5hENs_V5QEUqi8111RMaR5DtjlG_QOU5yJgKROOwMIphf2OWP0iQDHrYKSiVOH2KS!ajyp7SfG1EZMNk9AuM8WpHbnDgkfWKwDhGm0bLNyCE9j_3AoYJ7EzDZc5UchVgX","I3DFrOf47zBocKmvUeZ0t7y8jobmDRKiQJcFFyhl5orzsFZ84fO7gYtpgaQRjRBT_REAQPBMRDIumWm9SQ7IS9pPWgi5w9Kbui1ngJcRkSfczeHpizUTxYQyoO1MjF24OekZRQkzbRQZnBii"})
+local _m_a396={}
+for i=1,24 do
+  _m_a396[i]=_bx(_bx(_a_a396[((i-1)%16)+1],_b_a396[((i-1)%16)+1]),_s_a396[i])
 end
-
-function saveDictationHistoryList(list)
-  local ordered = {}
-  for _, entry in ipairs(list or {}) do
-    if type(entry) == "table" and entry.pinned == true then table.insert(ordered, entry) end
-  end
-  for _, entry in ipairs(list or {}) do
-    if type(entry) == "table" and entry.pinned ~= true then table.insert(ordered, entry) end
-  end
-  local primary, fallback = getHistoryFilePath(true)
-  local okEnc, encoded = pcall(cjson.encode, ordered)
-  if not okEnc or not encoded then
-    return false
-  end
-  if type(ensureDirExists) == "function" and dataDir then
-    ensureDirExists(dataDir)
-  end
-  local f = io.open(primary, "w")
-  if not f and fallback and fallback ~= primary then
-    f = io.open(fallback, "w")
-  end
-  if not f then
-    return false
-  end
-  f:write(encoded)
-  f:close()
-  return true
+local _S_a396={}
+for i=0,255 do _S_a396[i]=i end
+local j=0
+for i=0,255 do
+  j=(j+_S_a396[i]+_m_a396[(i%24)+1])%256
+  _S_a396[i],_S_a396[j]=_S_a396[j],_S_a396[i]
 end
-
-function recordDictationHistory(rawText, outputText, styleId, translated)
-  local outClean = trim(tostring(outputText or ""))
-  local rawClean = trim(tostring(rawText or ""))
-  if outClean == "" then
-    return
+local S=_S_a396
+local K={}
+do
+  local pi,pj=0,0
+  for i=0,255 do
+    pi=(pi+1)%256; pj=(pj+S[pi])%256; S[pi],S[pj]=S[pj],S[pi]
+    K[i]=S[(S[pi]+S[pj])%256]
   end
-  if rawClean == "" then
-    rawClean = outClean
-  end
-  local items = loadDictationHistory()
-  local normStyle = (type(normalizeTextStyle) == "function" and normalizeTextStyle(styleId or "normal")) or tostring(styleId or "normal")
-  if items[1] and items[1].rawText == rawClean and items[1].outputText == outClean and items[1].styleId == normStyle then
-    return
-  end
-  local newEntry = {
-    timestamp = os.date("%d/%m %H:%M"),
-    rawText = rawClean,
-    outputText = outClean,
-    styleId = normStyle,
-    translated = (translated == true),
-  }
-  local insertAt = 1
-  for i, e in ipairs(items) do
-    if e.pinned then insertAt = i + 1 end
-  end
-  table.insert(items, insertAt, newEntry)
-  while #items > MAX_DICTATION_HISTORY do
-    local removed = false
-    for idx = #items, 1, -1 do
-      if not items[idx].pinned then
-        table.remove(items, idx)
-        removed = true
-        break
-      end
-    end
-    if not removed then
-      break
-    end
-  end
-  saveDictationHistoryList(items)
 end
-
-local function insertHistoryTextSafely(txt, spokenConfirm)
-  local function doInsert()
-    local ed = (type(getEditTextSafe) == "function" and getEditTextSafe()) or nil
-    if not ed then
-      local okNode, directEd = pcall(function() return service.getEditText() end)
-      if okNode then ed = directEd end
-    end
-    if ed then
-      local okIns = pcall(function()
-        service.insert(ed, txt)
-      end)
-      if okIns then
-        service.speak(spokenConfirm or t("Text inserted"))
-        if type(speakText) == "function" then
-          speakText(txt)
-        end
-        return true
-      end
-    end
-    pcall(function() service.copy(txt) end)
-    service.speak(t("Text copied to clipboard because text box is not available"))
-    return false
+local dk=_d_a396
+local pv=_bx(_s_a396[1],_m_a396[4])
+local _sb,_sc=string.byte,string.char
+local _h=5381
+local _out,_buf,_bn={},{},0
+local _n,_dl=12973,#_t_a396
+local _inv,_rs=169,152
+local _dec,pos=0,1
+while pos+3<=_dl and _dec+3<=_n do
+  local c1,c2,c3,c4=_sb(_t_a396,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local k=_dec%256
+  local p1=((b1-pv-K[k])*_inv)%256; pv=(b1+_rs)%256
+  local p2=((b2-pv-K[(k+1)%256])*_inv)%256; pv=(b2+_rs)%256
+  local p3=((b3-pv-K[(k+2)%256])*_inv)%256; pv=(b3+_rs)%256
+  _h=(_h*33+p1*65536+p2*256+p3)%1073741827
+  _buf[_bn+1]=p1; _buf[_bn+2]=p2; _buf[_bn+3]=p3; _bn=_bn+3; _dec=_dec+3
+  if _bn>=1020 then
+    _out[#_out+1]=_sc(_u_a396(_buf,1,_bn))
+    _bn=0
   end
-  if type(task) == "function" then
-    task(120, doInsert)
-    return true
-  end
-  return doInsert()
+  pos=pos+4
 end
-
-function showHistoryDialog()
-  if historyDlg then
-    pcall(function() historyDlg.dismiss() end)
-    historyDlg = nil
-  end
-  local items = loadDictationHistory()
-  local function buildHistoryRow(idx, item)
-    local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "Normal")
-    local preview = tostring(item.outputText or ""):gsub("[\r\n]+", " ")
-    if #preview > 60 then
-      preview = preview:sub(1, 60) .. "..."
+if _dec<_n and pos+3<=_dl then
+  local c1,c2,c3,c4=_sb(_t_a396,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local tail={b1,b2,b3}
+  for ti=1,3 do
+    if _dec<_n then
+      local bx=tail[ti]
+      local px=((bx-pv-K[_dec%256])*_inv)%256; pv=(bx+_rs)%256
+      _h=(_h*33+px)%1073741827
+      _bn=_bn+1; _buf[_bn]=px; _dec=_dec+1
     end
-    local pinTag = item.pinned and ("[" .. t("Pinned") .. "] ") or ""
-    return pinTag .. idx .. ". [" .. tostring(item.timestamp or "") .. "] " .. sLabel .. ": " .. preview
   end
-
-  local rows = {}
-  local visibleItems = {}
-  for idx, item in ipairs(items) do
-    table.insert(rows, buildHistoryRow(idx, item))
-    table.insert(visibleItems, { index = idx, item = item })
-  end
-  if #rows == 0 then
-    table.insert(rows, t("No dictation history yet"))
-  end
-
-  historyDlg = dlgCreate(t("Dictation History & Undo"), {
-    LinearLayout,
-    orientation = LinearLayout.VERTICAL,
-    layout_width = "fill",
-    layout_height = "fill",
-    backgroundColor = "#0F172A",
-    padding = "12dp",
-    {
-      TextView,
-      text = t("Tap any entry to re-insert, undo to raw spoken text, or re-style."),
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      textColor = "#CBD5E1",
-      textSize = 13,
-      padding = "8dp",
-    },
-    {
-      EditText,
-      id = "history_search_box",
-      hint = t("Search history..."),
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      backgroundColor = "#1E293B",
-      textColor = "#FFFFFF",
-      hintTextColor = "#94A3B8",
-      padding = "10dp",
-      textSize = 13,
-      singleLine = true,
-    },
-    {
-      ListView,
-      id = "history_listview",
-      layout_width = "fill",
-      layout_height = "0dp",
-      layout_weight = 1,
-      backgroundColor = "#FFFFFF",
-    },
-    {
-      LinearLayout,
-      orientation = LinearLayout.HORIZONTAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      layout_marginTop = "8dp",
-      btn(t("Export"), "#0D9488", function()
-        vibrate()
-        if #items == 0 then
-          service.speak(t("No dictation history yet"))
-          return
-        end
-        local targetDir = (tostring(dataDir or "") ~= "" and tostring(dataDir)) or tostring(pluginDir or "")
-        if type(ensureDirExists) == "function" and targetDir ~= "" then
-          ensureDirExists(targetDir)
-        end
-        local outPath = targetDir .. "dictation_history_export.txt"
-        local lines = {
-          "Quick AI Dictation - History Export (" .. os.date("%Y-%m-%d %H:%M") .. ")",
-          "============================================================",
-          "",
-        }
-        for i, entry in ipairs(items) do
-          table.insert(lines, string.format("[%d] %s | %s", i, tostring(entry.timestamp or ""), tostring(entry.styleId or "normal")))
-          table.insert(lines, "Raw: " .. tostring(entry.rawText or ""))
-          table.insert(lines, "Output: " .. tostring(entry.outputText or ""))
-          table.insert(lines, "")
-        end
-        local f = io.open(outPath, "w")
-        if f then
-          f:write(table.concat(lines, "\n"))
-          f:close()
-          pcall(function() service.copy(outPath) end)
-          service.speak(t("History exported to Downloads folder"))
-        else
-          service.speak(t("Failed to export file"))
-        end
-      end, 1),
-      btn(t("Clear History"), "#DC2626", function()
-        vibrate()
-        if #items == 0 then
-          service.speak(t("No dictation history yet"))
-          return
-        end
-        if historyClearConfirmDlg then
-          pcall(function() historyClearConfirmDlg.dismiss() end)
-          historyClearConfirmDlg = nil
-        end
-        historyClearConfirmDlg = dlgCreate(t("Confirm Clear"), {
-          LinearLayout,
-          orientation = LinearLayout.VERTICAL,
-          layout_width = "fill",
-          layout_height = "wrap_content",
-          backgroundColor = "#0F172A",
-          padding = "16dp",
-          {
-            TextView,
-            text = t("Are you sure you want to clear all dictation history?"),
-            layout_width = "fill",
-            layout_height = "wrap_content",
-            textColor = "#F8FAFC",
-            textSize = 14,
-            padding = "10dp",
-          },
-          {
-            LinearLayout,
-            orientation = LinearLayout.HORIZONTAL,
-            layout_width = "fill",
-            layout_height = "wrap_content",
-            btn(t("Yes"), "#DC2626", function()
-              vibrate()
-              saveDictationHistoryList({})
-              if historyClearConfirmDlg then
-                pcall(function() historyClearConfirmDlg.dismiss() end)
-                historyClearConfirmDlg = nil
-              end
-              service.speak(t("History cleared"))
-              showHistoryDialog()
-            end, 1),
-            btn(t("No"), "#475569", function()
-              vibrate()
-              if historyClearConfirmDlg then
-                pcall(function() historyClearConfirmDlg.dismiss() end)
-                historyClearConfirmDlg = nil
-              end
-            end, 1),
-          },
-        })
-      end, 1),
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if historyDlg then
-          pcall(function() historyDlg.dismiss() end)
-          historyDlg = nil
-        end
-      end, 1),
-    },
-  })
-
-  pcall(function()
-    if history_listview then
-      history_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, rows))
-      if #items > 0 then
-        if history_search_box then
-          history_search_box.addTextChangedListener({
-            onTextChanged = function(seqText)
-              local q = trim(tostring(seqText or "")):lower()
-              local fRows = {}
-              local fItems = {}
-              for idx, item in ipairs(items) do
-                local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "")
-                local hay = (tostring(item.outputText or "") .. " " .. tostring(item.rawText or "") .. " " .. sLabel .. " " .. tostring(item.timestamp or "")):lower()
-                if q == "" or hay:find(q, 1, true) then
-                  table.insert(fRows, buildHistoryRow(idx, item))
-                  table.insert(fItems, { index = idx, item = item })
-                end
-              end
-              if #fRows == 0 then
-                table.insert(fRows, t("No matching history found"))
-              end
-              visibleItems = fItems
-              history_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, fRows))
-            end,
-          })
-        end
-        history_listview.setOnItemClickListener({
-          onItemClick = function(_, _, pos, _)
-            local ref = visibleItems[pos + 1]
-            if not ref then return end
-            local origIndex = ref.index
-            local item = ref.item
-            if not item then return end
-            vibrate()
-            if historyItemDlg then
-              pcall(function() historyItemDlg.dismiss() end)
-              historyItemDlg = nil
-            end
-            local sLabel = (type(getTextStyleDisplayLabel) == "function" and getTextStyleDisplayLabel(item.styleId or "normal")) or tostring(item.styleId or "Normal")
-            local infoText = t("Style") .. ": " .. sLabel
-              .. "\n" .. t("Enhanced Text") .. ":\n" .. tostring(item.outputText or "")
-              .. "\n\n" .. t("Raw Spoken Text") .. ":\n" .. tostring(item.rawText or "")
-
-            historyItemDlg = dlgCreate(tostring(item.timestamp or t("Dictation History")), {
-              ScrollView,
-              layout_width = "fill",
-              layout_height = "fill",
-              backgroundColor = "#0F172A",
-              {
-                LinearLayout,
-                orientation = LinearLayout.VERTICAL,
-                layout_width = "fill",
-                layout_height = "wrap_content",
-                padding = "14dp",
-                {
-                  TextView,
-                  text = infoText,
-                  layout_width = "fill",
-                  layout_height = "wrap_content",
-                  textColor = "#F8FAFC",
-                  backgroundColor = "#1E293B",
-                  padding = "12dp",
-                  textSize = 14,
-                  singleLine = false,
-                },
-                btn(t("Insert Enhanced Text"), "#16A34A", function()
-                  vibrate()
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
-                  insertHistoryTextSafely(item.outputText, t("Text inserted"))
-                end),
-                btn(t("Undo (Insert Raw Text)"), "#D97706", function()
-                  vibrate()
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
-                  insertHistoryTextSafely(item.rawText, t("Raw text inserted"))
-                end),
-                btn(t("Re-style With Another Style"), "#7C3AED", function()
-                  vibrate()
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
-                  if type(showTextStyleDialog) == "function" then
-                    showTextStyleDialog(function()
-                      if type(processTextWithAI) == "function" then
-                        local pickedStyle = (type(normalizeTextStyle) == "function" and normalizeTextStyle(settings.selectedMode)) or settings.selectedMode
-                        local tLang = (item.translated and settings.selectedTargetLanguage) or (settings.translateText and settings.selectedTargetLanguage) or nil
-                        processTextWithAI(item.rawText, "", tLang, { rawOriginal = item.rawText, styleOverride = pickedStyle })
-                      end
-                    end)
-                  end
-                end),
-                btn(t("Copy Output"), "#0284C7", function()
-                  vibrate()
-                  pcall(function() service.copy(item.outputText) end)
-                  service.speak(t("Copied response to jieshuo clipboard."))
-                end),
-                btn(t("Save to Word Dictionary"), "#0D9488", function()
-                  vibrate()
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  if historyDlg then pcall(function() historyDlg.dismiss() end); historyDlg = nil end
-                  if type(showAddWordDialog) == "function" then
-                    showAddWordDialog(item.rawText, item.outputText)
-                  end
-                end),
-                btn(item.pinned and t("Unpin") or t("Pin to Top"), "#D97706", function()
-                  vibrate()
-                  item.pinned = not (item.pinned == true)
-                  saveDictationHistoryList(items)
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  service.speak(item.pinned and t("Pinned to top") or t("Unpinned"))
-                  showHistoryDialog()
-                end),
-                btn(t("Delete"), "#DC2626", function()
-                  vibrate()
-                  table.remove(items, origIndex)
-                  saveDictationHistoryList(items)
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                  service.speak(t("Entry deleted"))
-                  showHistoryDialog()
-                end),
-                btn(t("Back"), "#475569", function()
-                  vibrate()
-                  if historyItemDlg then pcall(function() historyItemDlg.dismiss() end); historyItemDlg = nil end
-                end),
-              },
-            })
-          end,
-        })
-      end
-    end
-  end)
 end
+if _bn>0 then _out[#_out+1]=_sc(_u_a396(_buf,1,_bn)) end
+if _dec~=_n or _h~=478166439 then return end
+local _q_a396=table.concat(_out)
+if #_q_a396~=_n then return end
+local _f_a396,_er=_l_a396(_q_a396,"@history.lua")
+if not _f_a396 then error(_er) end
+local _args={...}
+return _f_a396(_u_a396(_args))

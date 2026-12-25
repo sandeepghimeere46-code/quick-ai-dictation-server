@@ -1,631 +1,90 @@
-POPULAR_APP_TEMPLATES = {
-  { name = "WhatsApp", packageName = "com.whatsapp" },
-  { name = "Telegram", packageName = "org.telegram.messenger" },
-  { name = "Gmail", packageName = "com.google.android.gm" },
-  { name = "Messages", packageName = "com.google.android.apps.messaging" },
-  { name = "Instagram", packageName = "com.instagram.android" },
-  { name = "YouTube", packageName = "com.google.android.youtube" },
-}
-
-APP_TRANSLATE_MODES = {
-  { id = "keep", label = "Keep Global Translate Setting" },
-  { id = "on", label = "Force Translate ON" },
-  { id = "off", label = "Force Translate OFF" },
-}
-
-lastDetectedPackage = lastDetectedPackage or ""
-appRulesDlg = nil
-appRuleItemDlg = nil
-appRuleEditDlg = nil
-
-local function normalizeTranslateMode(val)
-  local v = trim(tostring(val or "keep")):lower()
-  if v == "on" or v == "off" then return v end
-  return "keep"
+-- Quick AI Dictation v1.0 | Protected Module
+local _u_7cc7=table.unpack or unpack
+local _l_7cc7=load or loadstring
+if type(_l_7cc7)~="function" or type(string.char)~="function" or type(table.concat)~="function" then return end
+if debug and debug.getinfo then local gi=debug.getinfo(_l_7cc7,"S"); if gi and gi.what~="C" then return end end
+local function _bx(a,b)
+  local r,bit=0,1
+  for _=0,7 do
+    local x,y=a%2,b%2
+    if x~=y then r=r+bit end
+    a,b=(a-x)/2,(b-y)/2
+    bit=bit*2
+  end
+  return r
 end
-
-local function getTranslateModeLabel(val)
-  local m = normalizeTranslateMode(val)
-  for _, item in ipairs(APP_TRANSLATE_MODES) do
-    if item.id == m then return t(item.label) end
-  end
-  return t("Keep Global Translate Setting")
+local _a_7cc7={157,135,119,42,39,135,107,200,22,94,92,211,81,223,217,83}
+local _b_7cc7={121,103,201,6,28,208,180,178,246,203,99,189,70,111,8,13}
+local _s_7cc7={92,156,30,222,197,243,42,251,218,191,135,84,242,254,6,137,232,107,203,61,221,13,25,243}
+local _p_7cc7="jAJ_awoRplyGu!hvYS5f4".."3BWgb06EONKsm97DPCdTU8".."IrLkci1FMX2xzeQHntZVq"
+local _d_7cc7={}
+for i=1,64 do _d_7cc7[_p_7cc7:byte(i)]=i-1 end
+local _t_7cc7=table.concat({"ZWISc5CdOKWaCZGDmnKzl5zVWYDaq!IBxEqtxdXtIjC2eWD93pZJhG8eZXnHI!4XZAPqtgawo0W3_Jg0S6EdYJBBUGFS1ipTsf211dgB_ujhDH1LZnEYIUcTT5XPoEDhRTOfuA4gUfAb8Bjs3DFx9Mv1ckjos4g18old3yBYnESKWaU36GGMZF45Uo8GltwW_ImPzcsyGi6zA0SiB6rS5W5I2FDuXbz50PXbk!D5vL!_4OWoygoCTY219s2AFrIA3BJvCpxXenMseUonU2IJOGV7Zr1gtccHVUQPuBOiZ_wZZ11FcEehsjn!TKrvpwwGAdKO0CcF6XHhf5pOIt8JXAEcQriVsANfBllN67t2Qpl!nQ_VXwlEI2JTN2dgMzybj3DBIZtbvZzBuWuM08cQl1nO8NO5zr7RV5HKPDM9sUT6Qq0Ue96G9RxKys8qg6dfmSQPMFfWiAxDWwgDka5!hVuuuz6vzihYRMrCeNhr5dgB2jldd4ia9sMRFDZc92jdW9gWniSGtiy3x3U3j53OBg6aKLbzgAsb2SDmBG_BtNxnBe2ngPVgjLAruuZypYmasr3qaI9Q8DJr!rpK11Q4Q8X5Rl4DrNTNgMf75o3VfKy0KrKtcwOsDwnqqolOlW3nVY17VT6XU3Qh_0BGh6sr!NhQFvMgW1AG3n_QbfTin9qbBkjZYgl!FTqHP!W6Iwp01jyuv0zozBf5ycz6BkvkKUAbt39pDSAkbQdTLgxgwZZI!i7OheIZkT0HDtApQTZSziX89valziWzKzC!ECXN6WTAL1YeHBe1OxsUDNHiDHoo5oip39p3hiaKEvELt3riMkllwaTVGacMKn5sBLr!v8KPab!2cvMK89o7xp5CzUVpq8kSMMZDduslYy4pZZDAuC3EKucz72gdQiCTFYl5oKAwpHFIh3XXX2iuWryjsRbV5Sjgqm7DQw7ejqdPFqzf5k8B6v0fXdbM5HzNfdcu624J!pEfiYnPJP5e8m5lmk4rjMgIdFf3_PL!nlRuffmncXzKAZzrsEdag0_i2fwrJdJkNp1NcljBWIbqrtFHXM9IajehvSpeE9K8VhDcXncCTrf_YrV4vB_wxXrzRmCo6vTRrf_Sh2uDfyGtnMi2QCMNxKwydnsoGzvkHR3LVyQBjTVjsBD2yGCrg1UX8CqbXDrImYHUd6FTk4yrOu0V9QmCgSM2YJ_RVUwXWpn3WvCJ0VakU4L3a8Wad162IoBLQ023yAfjRehhckfmJ2BAXC5snMFgMcb5R2t7E9Z8Vbk4DMwdN_j9Frrh7EOb47CN_V8gaRLppoOMUg8aYL!CVUUuD6pQfMgqtDMRDX5tCvqpNhmEGuNXqIoZKwo4cinx0Svw7yWP!UZSfpu8O!ZLzoz3azp3xPMtRvawXyniN2J8eOJ!!7HqvsyRD!adZQH_KYOOXLXR9_a7kuuxRZ4_xE3oScJ78khqQ04iPd36pMIwd9uwh8hR2r2RWwbHUrLyBZ_fjLZNyVLaE998q!XRURdDWeGdEni!gOs8EvSRqTeQ6YSEjdn5eASx38SkHRJAesVJFZr0lj3x05AB3y3s4DDhzd1nyPfLPrb44W8SmD1aHcKBgE!NoDC2xbxomHX4UaSzEyF4OHIEnoWKKM5_sPCEvJdvd_b22ZSaxiJEFmX7OgUR!AMJPxn3WxFwcYwjsfaRvyTSb9f2!EjkD9hMCzNyvya9mtkBINdLmbI5FR4fSz0NHeStsZ9Ly3dvxU4eGQNRzyPVGpUvh8BiJ8gbj5M_Lhs7RLgbTxtuQf10cbvchf9iVdUykHTJlRMSLk","Bf52svqeegPGbRlidxszLXiBI9K6jIzzDQEKzdCFJQeTXNts05LDl9fBVjAXjLQiDJbCPw0W3belU8!GryhTOxwyIyJVxdrNXz8peukpvftVWb6oquFZttT8AUA3rN!xhMIkxDlKwfSuqZYUmnqBR8kyn6LyQSAKO8KgQmajDCYOXbWuFQ4k6zz4t8FxooeTPAKcTqdgz3NFRemLwkktlIXUUyPs6BJQpvwVn9LqTPOwMvN5cF8RYNHBbm!RCZ7kc5GqzR0RfY3jP6qAjGvVykHzF1XU0gDf!uYcI1XJIlJJ5eSyn9HVlwp0Duz6!I4VDjsuLP8czvhSY_l1NDniOdKU8jSs8gp_CVsjOhhqs11FacUfw39j99VFzr2TIE8Lh7j01OLjDJwuTOPJA3YKLteRbzvHf7D4zvNm2JWQA!TYzel0vjNc8IX_f8GOdB3DGMiFuCL06r5XUVzZwbssawFtQpq1qOEUKisnr5i9Rlkw!VahZvZ!7q6khhGUdlo_vh8ND7CifxdeBafFfczCiiHvw14RRoagw6!pipd2Z1yYuuFGp0O!MOl92HA4anaoO0zUsCnYgorAy7!fkNa8ty41GOkWL5ra0AhdWjtuHDgOQtL!7l_A_MTMg9r5Y7irHjIjhbCL9ERUfry0aSu6opv55D5eeG85h5LmVTMJaoq4BWKYfUIapJfIuHD4N9jKY!1WeZqbDg1PJUCn4_pxgCBuLIrH0Ud6jalsyg!Grq!iYSO7rVrrKbZEE_98N9Rdvr_ESnWjgfHBSNpCWY0cIxOoPJaOgzeMenA4lUpTj1!KcVNJZv2zj13NcVCGaX0lk0WhVRyB01PQ6351tdkyYP7BdsotNCulEW9EUHk!m1NdYDw2MC2k11NTmZgJ1Y9EcpydwQkkAnbeCN_!tgr!QKK9EH7a6Hg4MIzLbMUgwscuaNkEoXZAtpa7v43PBygcPxrPoCGUcGAg5VKkdXrgpdHhlIZrpG0SnekeOBG21aUI2qEVBNouan4V13wo1!OCeEhLZFpXdfHD6Wf9ZfI7nut4hQadTfWcCaLdONwYpvd718vh2QdbKsu9J7dgR59f1Cu8wIXAP1LQjIBL5y3vVtDN06_TX_xaEI!hLNFBRiO5uBOWmxg2hia1eUfidVIZcwbV4jBh_E0cS4l6y4fhc68LWOQNtIOqfMBi31_CzJOAAuBBwAzomiI4WKWJ3Rx_9Bdh3mRONRgBUaJTgKhhb6lEsKWuSfRVm1HLWHCK268Uljmi0uH3m_2F_dmEYwJB!TWJcMoiAOaNEHQ9HYGEZ0GqNB48drQmqKKZe4GcdOQivpkD3xkSOCOBLCdYxYSLHXao4usbEa2Sth!pDfcdpeLNJQEw4B8FNrTaMtrLeygVyS6JnrRQtnGr9nv_Yix4hQtdoxHhLHBkokl44WKEHwSXvOUYI9VfneqwQ1TOlVALs8ePgxtlvSoasRID8X!NiJV5UO3RfLl36rodpHOqWIJ7DY1MnnA0AKiubsf46N08jiW_BgJJja!dBHl5xy_FTzHbajOmRNIpyh9c6qjxA6nq60gem_BXlht1c0T2WJAAbJtcUKk9JTntehuxiHF1bC8KuyZSwJ9VFEg8DWdyGZdZkTxKeyO!GEFlUqwyHJEDU2OtkR94VqvYJx8xjIEWe1VbRnGMscD7LNiZDWjgBac1k6uW5!yMJKWuB_zGLiTVeZQ_KTzuiKT5Vr7yISTCorpi6tk2EW1gYYSckijD3L2xswf7qlpDGtLBjEmsx6szCcIHs1ErAI8HtYPV3tVpJWsxq9lMK6lLWSpW6mIvxWI0px6Bfwxjso!LrVhQboJ9Kn0Lem80WG33oBp_O3lXzdamTgNJTKIAZKa19aNfR7lyR_umRiepRFpqH8I13!cwABTNCPOw6tAYtXKgUkUeh3ZzlyDg4NxTcaabM4dfwyOra3gN420NNcDcKHWj4GXsIuMQg156C7OtCIDj_NfYmwTDeVgy!IvcoxAKdsdOlaGJ5t9pdwMION4AFeXP4Y_4CPV8aBGlP8LyvlR8mfAt2yOSD_fWgGkXjzIQhFxfMVItAQhKK4GHBDJBxtE31N4QgxLKQWchGpLj7jaAzPS8588dmJUtat9lWq2F3VcOANFphil!Jy1Hyef8mS9whDhpApO!X4OE7ux0J6lkluE0Tri_lMFV258b7wqlg5Vr0eCESBptrt3Ymho3nnCgt568RNms9XRWgPPQGz!5tsIXGBO9sHyWerXdHGfuTiSdZb7uy7z1sVxE3JaqsO3FasTFbU9aeQ42YFG9oMH6fevZEsrRZR2mIKDi!W1y6W5wa!RyPQdEXjG7gsfbzReN0zZFjbTFksOEVegK8YWdmmedddxFBlFXOqmujgofceE3PKUQ","JOpYgrpO5Zo8wvdiNCxijO28_vIjOZrYN3Kia2M9Ff3enBv5FRjb8pFkMYp1jpFUGoitACNFI5_ywVjfpfMUMJS6k0aVCZISeas9n37RKMmRLyxr46kefd5zaujSTv1w0f5TnPIV9dJawQizPHTjOMXj5gAUB_y2ieUyI9Pn_94J8baASQeaZqoE7xrDv3yJQG12AjPXdajeV761ZPHv8vvOVpQ5Bp!Dr7e9L6py!0!ARSc!b1HG3PZFqpEWB6OomIucfZBh7yDW!Wpl1jqmO1Ex!5G56o_i3459hc7EkVLzN0MD22DRUQkvcsheUfcZ8VqgwAH9cObEaWTK666e077V_wHHBn2zWrNMYCH2m1fbpMtgXVvEKIpObbaqS5mVmdwx2EmbEOJ4cmKY5pvBNBCf0!jSsLAOWvwYuASsJ9Z!FzMAeTbyQl0R6mn3AiRn_NSmCssH1eIj2DmNuZvYvlh4bWwkjoZp8fnlUvpjt!dBYZXaou6HymfGgcBAJYVj!_QPt2c2F6EkcXnHQMT_f4LC!4mO9qq8fZ5aFbj1fs_TdH!c6JotsA_OTf80!OKwO8WEy8SJZOvQVPfpXrcpqGCrI!E_w!pVP40Jt1JYJPYVGSZf7GdgwHvfatWr73y5f1OnuFjFegUjEGl07Jtr7kAB7EioaoSRN0GKkx0BpYV7L0QP_WnXAT7O5!rOdVe7Sz!q4Ua44a7papcZzEUjk6TAXE2QgYFrua3PO_q5JF9C1UBobEvABMK9CnHcxHcARHrEHpVjyiz9eREmGlLx7QtGVX2wKdQRZH23kQMHABs2rtHY112zWWOmjCOOFgCrGyqUGYWzbX8GOWi9FkFbgRQpYiC2tLhYfKsAgnPMeTuNAgelrdCypfhNrEjbX4Qa0q1QDPcavj60T2vBcq5Xwhg0XMH4zzBX4VaWKRI_ivhSkcEWTn95TCD8ElvDTHzCI3Pkxer6XQGDL2WAPhiy7m!nqcDIFrpT6Z!!9SBIF589EDbFEcd!KlBV!rQExdcLk2fC0qwJ2nUhm7WSrf0eGeXQ3Ey1Gm6r5wXTPnwy66hfnca7bPSfhpbGCGHZ0qH9wgnSRzfMwj_8BpEyGUEjxBKq4B68FXuU6CdbqvkR!Pblq3u1H0ufReZkUFC1ICdum1wqBjcDDH!sx0wtZJaVaqSZnWIKr9mPhgj2j4Fdt6tW43Bf7uzNNieS2hx_4rKF3kH8bsahIMMbuv8uaRwWsqni38DwZuDtiuqYBmuXtH9WrkQX5THrltKt6fwNgObrAEBNgMB1GPXj78ZU_qkUpiCe8k72ErnhpFd6vmlZcApkaf9uhoJdeWSd2f6qJodNLr!zdexm!v_m4wD_Q0kmy3hKh9F2p50idCPmDVCeFP3sRxR3uadq3hwMp0Y!Dz0qVEtDCKPAYJ9vZsSlNaKRG3xlq_j3DpIdZWMI0XVIKrf_3J9tZFeKDCa55vB!d3sgJn9NOrWGsOQ1bYTiaWv2rm2RkGwDBKBq1P3Bn1pdCc2QenA_HlrAZ6eWH_arIaGomeV8gv0AKLkat7LHOQ8JtJLlDmS3cGvaI34xJAZ8nN2nKJJb7Vn4PY7acLf8nnrfWK1mgiqjCst9AbcQxsqoKablWkgvoPsoq6BwuDgkxNGuPfw4cKs0WKqPiXBciZcw_EblXvAhH7xLEuKQqkVCNFbu8_Jk1gP3lRJrcEWcG3tCWMJBuDXedCAN6SWro_!aWl0PXrpgN80wxpvJTr3bnVXgVF6Em2Jv!TmeCdG0q0K1PoM1jF8IP44bKPHlsscIajO9pF2HH5jVMQU41zvcrMy_uoM5v_7hZfNSYlpmKuWUL5FhT6_04eTrBdZ9dCfPyiejQqxGLBpE1r2Mrd_Oc8D_!x8ihsznbEzZMuyLolD!1gILZ6CySp2PwNKFXn6UUpkpu5f0l5lrFZD37r_FkKsioR6OSnHtnnbM9ifLnFGcXLuox3fhFdSbxEAyP257Q2uBwsBrbJXP","bGcnnXCpAeApMGXqzC7eaBfK!tCcie4QXpLvew6m!ID2q8P6QsRdF3DRJm6lyyyokX63txBz5JyT!24s!UyAddMTh9Tb6uyMoRzUDTAtorGD25vcmlJZNdYbP1nCPA5m4CzYknzmbz6tfbREhrDpL_Cl80oibhaak2Nx44aAA1hQbvrcqJIgKQhT_8ssFB19Z4!nU9RId9v1u!IxOyI40Ggs_aKoaxEVIFdyjweKVBgXmQMQoYaeaMS0ve8bJb_lI77L7K99GUEIApTLKxv1RTLEPk!I65fpq6g4E6y9KDIRHk9PFx9Gn!JtxDjr3H0fk_m3yvoIFo3kAesItrOZ3rPCZ9S9jpunqDw5KI6hoE!_1lMVc8lDRQDHu9dy_O!o751!bgmihBh9SkPVkIAyl!VV7E8oN1GywKHeOFEED9e0SdCilNg9Tcn4STi8Y8etAqsYY7xskDHh25WdhwV_jrvIHt2byfQfkkcQ2xBYEzRQGlPRe_ceAHedYkx7d52_bNoTStx3M1PzprHa2FqCJW3LsdidZGxZ6fdaBSSyrs64Q7ZyMRgR90TDFaSRdQZgqVFGD3YxERkEkt83tQz6No_Adbn4v6heWaDBaLfQEeautZvs6rvgJYK_gOHL3XbiCxVH5TXsnYw!cSY!w3qancXlr22Hh_pBBoxYipsxON5Dow84BadMytzNyze5qgGgq5nh_5zPkUlPOUQ3yl13nRmLHqHamOenxLDwjucdfv8F1tTxWMJNY2jMgf15LKoLNscjVIvYMmrr6rxCPnhPiH7qPySYYyhR1xE2L_3f_VPOm8664ZUxkgNgMY83Uykxn_g3ZHOcBSMj_fcMdbEBiayzHCCwTfENuCElGzoZULTiskr17UHaO2x8uKhNT6fFcp_QqkJfkrnlSXNY4HYnhhGFTbUigPVSaF3aZPvVhZ3VouUOXmuq8TfNdOkWGL3F29EmE!lhQDOKhHTLblmWsyYjLvPcGwgMls39QB2e6g85Wi3MrRIjOSx9qGViGJmfUsXqD_OtYM1QuL0QyMWRX5reP1ipchLE17YvhYMdvuZhSyZY2Lmhoe62_N0w!1xct4FeFe8iBLpzrqUw3Pgv8nEcypPKHUQpZ!odtbhfYKPGh2X2d6A8LwEcrtWsXbfP_yrnaQ!zI0AFSHMaFWmrRLguCfwo67UYWmJPUkM05K!Fi0IJr7aXluiDEfsV7TlbXzZhNvyokmEnSRLKZyrN8BCVsfqPUbV8lwquckcrN5yfmUlIKjS1k0pHcGNFaeYx7CKlWqe4mJt7HmhAfOjSgKIGf737iPq8QNefHLCubxAHIboCRt_H2WP3Duz8JAKSri13qhlE9GMeTSNRYmXBab_SrVIkZcdf4AYpdXRMjcULxAhsh0Tqq7N363s6OEQWvV9yoZsi_igA8B38Me5NOmzoGyBSN3U9dTYz0YWXVL2TkTCiANWeIxYo6G3WlLj9Jxk!95wGs6RyZiNTQyGWysQuLC8xWNv7Wr8opZnm!hSvL7g0ZdIzpzTjcJTB41ACKx5YXCoHW4aNXatPOpdsjQDT!tnkrkjJqBKktpkiaAN3UKnsrCCYKmkJVW9pMpDx4RXK6pCvuZPLFgGnLNjZXxDqg!aJYsKzJ_GwGITn20gQ9IokqPa3gYhudiC_VcJyjZ2V0x8VOASh9xjQZmN!I8YI55OYrDKry!splpDS1Bo4HO0LNG4TA11cTag5bCnkr9AkZi61_2UXox!YQwszWNEYb6HkuLrCbmYiBvxYdZYgKOMEySrsYfXQ_lSmlo88I3utd!XdXE1eBTUOk!zsAJgEkovKSshRFarMWMzKCDKuXU0hwz3mgjRfnezvaBn4AOUHKxKseJul8SrBkBGEaPwZjRLHzp70S60qfcQCeAN6oBo4XNnaU5GpMnzetzEtJmsJ_39KaLfVqv2uB3zz6654gJD_a6pCUtaDhGJIXJ7D2!PMWLHDd2bExOMFa_2Hz9RDViqnEn57oXOV8swr9hg0bv4zxQNnVQN1qmqYNqgR1nK2ORHgKHW1m63uq2BAJKIB2ccOPpAgnMgKJTHpw!L6qrXQeuBj8Dobma9j5OXbzFQY_QUMT3OlIjN2q1o9rETKDPKFtyBVHMpySevtV54!7VMrdfd1J57a2tVtRi!pOInZznlKRqFGKJxNc_T_SHgQlMbldkzeDwKIFYogUFoNdXYMlnE8xnBGDvI2fw0LJW!D12Wx4prrBJoZk0CMrraYUtN6FhgY7OGWrrgRuOkt!BEttXvGumPQU0lxbUjWlcC3H!eany4X1ZyU9_DAi1v94zn1tbJka4QakNfVV54_wUMkHdmZouKY!cn5wMvRUVGZWvee","wSfhzxkZD4MzLNZwrM35UsFpuhxHoTB2al0zO86eoOuIHkIpqHNq25srYJpduVN0_QvIgj6TgIf8OUlUVRf!JRVcW9fyhRvLBFgDZM0ZGTXcoRzHFmSoNZr!ctfDivN4ePXPxAxUbEnHONY7hR2b7lufamgstcH3pOWHnE3NJkMe7n8B!a71UZ!jqKm8ZlWe8js4!szOBm!iR2ID2kUZuAv1Iey7SLD227n7CpnYqE2!WfjWA3KhLsfu0P2MuDgH95xC3PXyBiSkJefRgnq2JlhJW2et4zYVmMlNnfvT_XWDZKDVxpzcGGJqrAP50j6Po6R1wdTPo!RdHeoPF5RqWTLewjQ6Ox7Nq_UL6g3eEVjlVqwagqItKjS!SndkfQpcEbhHu5J97vtTNVgDcEfjw!MswoDKxEfD91e1SPoDgaVVEQ48XzpjEiEnXvTUEP2r_KTb!7KIyPMv4YVAcdY89mYg1ldboCykgdak!dkiLzHJMYPy_IMYXSHYASQ7IG!GIduW6riiQE9WAGLPxosczXHVLl!aPF5S!JXK5zXl15KPI!Y7yWyAE5K8RRmqgUyhIme66uV4oRBlXoEO!WEdJo8ANY6iu4V9IebCAfrWdlXmQ73Aa8jfZqx2g9AoHuby35Wge0Z9_NIQYcv!YFK88HM6azn3RnW2yAkatJIXk4qjUprKexGsq3LHOGf3CksXxexf_u1BNMKBDL6EEFvx9SlKRurSM45o2oekVP7u50rcqqOv!m01JEZIBTcG_rjNTenH2ZEktG0w4S28lQ6GdovJQ5cj0mg6OwEJqw6ct2G7!Wp94bgmsa8qzYtyTLBGxZVFNUbz78pkIVHN4rQmeVlXfV39ixe1j28WPzDTQRKF_ZCEleShhxiEwELZJSaz9xBZ5s_0sGNpdA2tvzLTSHUV9Q0xAvsV74oB0!Hk5kq8LqZxJzm2z!SI0jQdVpsIV9oZIRaPJ!Mpel26MMCQIRYD2usrG_U0x2UZZjTTEVfPnNUEP1iTiy0LW9FnJPefTn0JEAyVyaUOqMqH5Zn22Sta38AsALHNlP7aauto5j5j6zicQgU1xcSNoehxgQ4ApQEIXvseqf6_C7VGwe2EkZP1zq14VWQNEu9jQxOD4wI33tTiz2ZSPjjAQLiUytt60ojuxBAGpetBWnJ!JRweu73eW8uRLOhywQCpNxGn7k_9elyDTcz8ax3EEighw8rWYnhx6RKmHS7IQVdHS9h5!5i_fObb9G581VEwlGkkxB3nWUeFpyn9ASPswrErqlC_X0niaxiu_yg76ghPxw7kDM7yQ_XqWWnEe_lLRd3lfagjQVQjICauQlGq6SJoVSfMd1LZ0VtlKGK4waQJ0SRnQEbH4hZuo2WFfunwHs31uK5gw1Dqree8lJd7D401KlDp7s!LAMd506cP6hIZM_l5LohRxZeBRtf!nfyISPfSaPRj9hYyTtqvfTWdurp4Ty9B9ITB_tKmdWggbLFtBCdOuFMexnpyF0VnUP3pLobmX7BUaC5rFt!1xRyS5CvIs!4_cj0dFqMjEEBhUrKwLauV_3qqZKwbJtmN9!thzFvsGrfoBjxummLzYHTtUpj_hGlDQBWC9jbhwteKYkCrSQPuE2RxKFZnEmDrvXPrhMaS!DXTlmDerWbaIpZDLfOkTpeJRhxY8B0eLLvVpWltiRuheaH8fZnvUlciISTsWCna3yeNlaAyOQhaV1GRVRV!Urf3wmbhi9H28P0gKFJot6MJ4szYqTAKPlcWLeIe2wVrWEqeziqHQvGWXzAoQO4!WYrvtvPWTQ0ug4EgjLl20vosMa_EV!jgClI4EYyLe1OoZihyv8OE2bhcyIF5I4hPPaAEtJqhnw8v_pbfxGREl1VUOSQvqMXO","nD19gh4PbBUrESA4AGRk48pJj6f4GtlfrMszk4IiNvZAKfTizGIcxPdVyX3KB3Ucxx7CPfX7xERf4RSGbbSkFQGW6CWMSP3n3lbZ6lo4c9Xahjjf5SlNucJAIC1QnSytbqT3Yrnf09OxxujafQwCpkx_zrKI7UZxpCyembpAvIStCKtfd2dHoL!j8WqqRNIR44GogCD40KEhpcA_BKhyIY49kjQI0vSQKnM9UqlD30DcVmg5hrAAWZiZKYsmLd1h9b4a5p0hMsaUeEyMTZ6aCDfSuqAtShOmt90tEu0v_Mn_yeE6upU!AUnRHGPL5Kwwipr4ifcsq69!i4u1V5O67JCaOJGfUut3SXB41aOi6XhBfZ1uwOpEJj8q1Eu2AkxypiHzt6E5S2zlTJ1TIGdaQ_cnXPCiDS6calE0zL!eswVvM3XLp!JwxQfLc9VfqRVarFQbdH5VIBwCjHYOJ7rAe6RyJDIbHDXiiHtYw3Sjch04Yu7AQ4Rxuz1j_XW3TbtVd4ObgwsXkMuCpbEZnGRxlC5EBWZIzqcJEXogsbx!On2gxEZux9zrUGI4tzmla32gRwO1JdEHKtnq3!dpG7!3e6MDtS3yLivAuo4x_BFh1BT_cn4OtyF3tpCEqpMKotcnvtrUQwPx8ySuKF32N3i4uAaT5tml9_Kt0jk!7AzU7iuonrfUVrw4B4RjKtB2FwQUXZrwfJlFj981uqzMJ7RR_5b9uN9R9NWs0KNzDfQTGoQz5jDidOoafpIdikN3xitkVuqoHLuoRIeN!8UJJUTL!SyQ1jMcoErVkE!oyrHbpUA3TRUDiZaWv5Vcaf9fiUzRENL4ARGwiQvB!ijEtFgfdVokev9b2AmK8QyhLBOitBSIhgi0XZ5nl3102FPNMLyqFuxdvDfJWEDFIGf_6YztSPC1azymcUVhsDeLrUwtNZ9_9lrESj1wRC8w7vSigFjToxHDR!VRdhM5mNcEuyhFCeuk1XH_XvuFwcCCbC0u_u5KY_6YSBfprHlFTbjDSWCXxphjpKPEz59mjdysuzF6YiBqp9pnpwFNGWgb_!8BvxdJNFeT_b9X77Tjs5J85mOFIUsVKzubMRKBhDp4hFDWjiu0aH0MVm19W8ESaUE3tOM0OVcmIqFy10MUItOxRZcgPQ7baJZriLZOrr6ztXRxVmrSgclqmUOzXyIiMgXC2xe_H1T!m3pGIfgxVW0G1RIHkh8iNqsJ4WHK0wcei9gNJ1UpH!b89uk0AUJ5aw!zUKx4hj_o615x5jSrumhLheIj!mrLIL84wTye0IC1hsP!3TqQKvlkVIMldzPEAPw7m0o5ky3tFe9SJ354pGxLWaSC4mjOaMNKHfwj4Q7ys6hV2DUKWXK3QChru7ritZvuiEFv3WnSQxFx8G1vjNW_E3S2oyId7s!XiA!rR_kkNjScmhOg!!yKxEFSrXbZ4gm9ZXU3fHi9NDdUM46pC5mOGzrKdsiukyIeOwt1aNtW9uuKUI!wbI8rHmdMAG!apkpggwhaPzW336CkIvyxga6lXUu7_dkdBi1pqQTCRfgsoGe94E1TgCmK_nkIVWWIz7T7cNebm1Pu6HdeDVer5V2zjUv1JkRZteZN7yK016Igshcm75fkjHoEP!L4YJslRWF9uPUXwTB4eo90dE0LwixPOHht8TWFgJ92INA61V5kKmASvn8mZ3puiOlV5mUu0SX1c3SWqpVGw6ZFmHjh3X67VO9o7ziuL79Sy1120dhTWe6tYCwHp_2YN_0MEUV3mYsSm42P5ncEeQxoEEYmJAiYoLwl2oDBshtqsPZxbs8PDHyVgYfgdp38y9npIvMBhILk1RIYJLKU3fBnMLvvjiRos9JoF_ordabuEGz7ZnE8KgjjFUv1B6JKqyuLOkl4FzE9MHD_ytKx952JiyKl9YoSwwsyIp6rgIuX_oekaOhlRBf7yO2969J9iEqRQQCnK2Its7mspruhov94EqbeAEXOYcqhR1rYItQ7Nl9nbmtbaGxj97P2ayfTyRxBJti7lAeV0lKiau_0RPj0fq9pX7wtHy!XwtGc4YH2gDxBJI2l1UVAYTmFw5rZDtvMErrWWDC1MT5dz7eXFmHHh1IqpTV7kI918dfenNcQvFU2qRj4whZQoJ4cH3VEei9S670L8uhYuD6VJQWn9EXkmSGBjk8tGvvfxf_!","e0JVR6h2EqoxZNlN7j!qZgV!xTpJyiHapf8BL_hTUOBYl0MvZkGfbmbT98804579HGPjOmgCxwrjTIWxdQwI13ZBz8NXSxs_BXsptuzNaK5zwmnlKji1r4VFbez0YrmTU2AGImT9xj7xirHrN_DF2syh3cPxFOIkOCwoQKkQimO5xyXvQEmAgfc3Z922uM5pApBhIiIbXlizdc8YRgIELswFKaAbo!EbmOVTP2pDM11iIp4AWwtW!kkfkfsV60MEm2qzrMqK3Em6vdwEEOSRBUHe7JnjIcgUzsHlfu3541!uiZh7HbVDc8hgany!xj9uO3Y!sPZxiwYJ!ND6U5YGL0vqeojlDE6IaURpRh!0Th7wyV7rqS1rHWbH3ccA7!hT29zd3Ao4abvHE29gKT9kyPWg5vs3RaO8twDJPdyH13NDUqlSaRr3wrLmPOUHH1GNDSjgetpSij9U4EjBcZcftMNg1G2tzJ_eWE0uvJOmHexZjK2rWapPCntxQmm6L2EpVOtPIdAIcdQXZgBt2VGBzBSIZjJSqbzf_d!PNc3loxo76Ow82msfGzpcaO6Vi3z8SLFwpWGKJxIIDcEZ2xjKw3BhaIe1snJEnRP59BeJk5Pa_OwTjJRgyYXMqTWV9SOH1_eX38TdgyRLLDqwcd!pwCqnHRdL3laXotGBnpg1kOUSsuNNClLHyiDw6EiqNLpZB66kj_JBYQh1z95f5!HbnjWD_DK9Zm_fOc2oCrNakW1RC7tki9gpdk8UIhrVD5qvLL5u5aNpj8n!Hwu!ZGRT1yEugrfA!13jx1deo8_b7p9regAbRy9OSGAuexM182YRlDfuXKkhpWag8NZRXunZIH2qIymONhp6CRLYPR04TPlP8skI4yX1OeY1e1SwRjQWIuU2!6p!ssez3SevQzXM6uVn1SSTqrEfIsmMoykD9K!BV4SJzartASoA3nnjvClC0zgn_619ynWsKIdX459BZnaDZuvyiVDfwoBkW3yQcgrdYDFOtPYXEhccXccU8tA!Wm6G3!p8GAdkvVHs0kpVeeuzTfptj0RFuFhZ1qaufyRpmV56wBiofXTJddfTr2cvb3ldBg!DvxjqfCKqeiZEZb3x2oq6SNC6ybu1_YTYLl6QYKNEHVVduoOWJleQHp_YlphKU9cnYFHyo4nF4G_CKjp_H!e9BG!cc!rRcsh4rA3ukuW96Te!09E_T8!IhgERArrCtHB2ChNUI6kU9PIl_ee55vXw1gh7Rx19YvlJJ_s6_3ZT9NPP!u9iaKHewFubRZ4Hhv7T__ZcecV_Svjfv!e18prBCA3vd4Ot9du_YyhZ3xN!aLBXFe0DdS703GCRUlVu5Te947HMmzOCrol0NcmkjU35UAJeo5a!KAM6s6Fr37JmIIcljN3SQzf6EwJFcuIgS9AQAREjQM1tN!GapR9mTAtq4JsILe!i32Xn2CyKWadbWkRcy7thXVF0cKBpcDTbYWbwXyWjJfmhQ27OeoyZ7w4njVg7VJ_73ToERD67AhjPECyOYXX4euvy8qSvZ38dIhbV7maAvDh0rrURcDNqmQzw7KtRB52SH464YXYqmkE!u7NJDInFh2JNT9HeHbFG3adC_9x6jCejyW3mWrp8qzIV!t9rwdubuJQ8jed4MU41Kvp6CvX7ZgiTyzZJBg5JSlUf8bSZ9J4Lt8C0lqx3NQOtuz0U3J7cnhbCowii!0gU!T9HE66e2_1JkKzbrnphL7bKuIm36UO2_NGD4pH89C_XitknXRDArbaV3myRC7KYCdrOTYzYqbIsMAhJIjiU9ahYwVvCI!SgXIds2D981HPIZm48namOKfbTFJcso1u2NQa2LrlNZWPe7tMP9AhGMO8CebLb0HmAP2k1FcA5GuuDnDIDgf_fSABodUMJZJ2!8WVxKLJDnHTVRICbKdy3Q6YrPHAHmYi4gUmaQp8OpDf7YUSevZL!55ieyCeqYrOCGwLNEvU_XoYqOxxDVEKbGp3Vugk8frOzitUmOpNSLphl0gH3ERQmsYdhdvK!XkM6dQwVti8w9KP5X0EaaCiOATPmNUVG_gAKkKRFbpQ9s2RC4TgpsPRHxzaHhwRFuoho1ej!shmg9IeAzMTtxtwTCcKcmwx0gkVMDkDBLOyE4_FhWssf0jr9mFn_R7JBpNe9bM6DthsyJYmLiP_7","ORi3hocXX1_QuX721ASxTTROR2I1Nxyv2TrfiqM8e2jdCb0qQOte_1XQ7pHuLQPbgUTvRp8MYzB0tP!H25lzaG7uexXhxXU8BdHFSz3T_CIOXxcEpEa5t8bnFEtF!yEiPFFRdtF5BZLRs5OGeuc37Mdf2Q_v3AOnGFD0ljCswiT_8TExylRBXYBXmHa3M!_4QAc2VUSFmgLrcBOfYX3UXgFKHLaW_MSNXjLBVt3uiLz!uVUGbfae_O8DH2j7IJChU7I8UeD3AgrmkjT0Jgd1Qgaj3R2_QGj!4oX8xtQsoJ_LEqBWCfBFVGTs3QWKQeLdSClSC5NDpjWDTaLyTfiHeqHcVSH1!rRF21u5hgBj6w4gNP7Sv7v874UgKmjUwXVAO0NDISpmIEY4Yu_efuNJa9kbEbKJMCRDRzddq_bzRrlZ15kTnKMIJDd797PZzfXQdSVNPe7T09OIpThJbW5iUwtdtcLGy9EosHE446dWqD5pT26b7T!jwFsq_!!eeU0uTFTUMAHPKIt0h_UKUQRJsRF0QHVJVFtfpB4kLpejpWRpx2kmHjC6WaTPf07KZMJIP5pq4xvofBuQkgZvxhak2XzqhVlcesXb_0qAHum5EVT3dTZI0e1WIUK4CiRmu12qkSDXWq7UTVqTi7CNpTTkRKQ7zZ4CLDSOsses73TAiogzY_p46gCmm8zZlNhqERFtypYcedgpMyGH_IIdpQRZHsLyDgTg1AXjfCIi0pda9pMBwjD382v8DqiC79Bilj36bcraqd0qS1u2HSppaLlKooy1XlMhBIbljMOnLHOZwNivNAPDkZNWk7AiNbAFeS84y5qbVBfd4N7QX!CjGAX897TDgSbFUgN4XMaifJx48RDSM6Uw6_AWPF4rp8m2hd99i_ytrcD0192mdZ7df6sIbTGJZkIV66ndFM57QVO51LWlBrsxaQ7MSixtIkMtremwi4JN5cDxmE0K3GfoCfeP9tuQrhGdxLWyTdBoIC4eIoDE4c9uqelxqFMSeMi4kgQLU4M2GNJUBk7EqJLSF60c5hsjhHxIL!HyX6Ge4hdgjzcoNR3DpiQyP_a_ekhmFWJSmQcizKyACJ2u_!kimeofwORwqVGnAIre!R5dvxEBTxU4Ibgprnugly1zfeHpRWPwI_lZb0BWM7_8!LbH5Z6LBsr1VyHfdQTm_8if9sDbWSdoeYxcV3D4L40z2HO8AHLtpNuFVLoPVv9o1JOosz3L!25zAaEZpmTqRhLf9VlffGwiqmS3YM!a9akVdELLnwjGr8v8A1woCC!Qq_HGfmfQPOwO6czVfkOo2Pn5Rz9itOO0K6Lo2EtQhIVJCmLMRuRjMqZTJ4wRCYS25T9IuyF9vAhm8NW25k10RFsDeII5w3zZyoedmprccXD8D_7w1kihZkA!X2iaBd8TRUOnxTi_r!zuAVRjGAydXMHdaI8AIOxKNkw8QMyz3ruSvBZdJE!uCf9ZQi3AgjGQe414HjxLUelWcekVHL7IPGouj15cXlRJd3pTaan_!iQr88Nf6488BD5A!UD3PxKFQaqFjz8RZbK7XokJ3dNYqiGoyp4ZUWVf6AFKNG2QJOebfPM_!XwUy!DuI6wO66h!yTvkalZub3iieyURFNfz6mdwgDkPFjk806O7ux_tfZiw6cggEle7K0xejaRXtP_9Btja8xnqNz8Mvj6vD2KBbMZZiJD4ftBYSVYzb!_2C6ef8SDD67AqKrTwNUN0atdjOvOf_y8B!hGefkOEPZ_L9CKAwN3juvSyCoAxICEOIorcpRK5fe_YCqjorJDS6Rk2umRMMIem798ibELZJ3RVg9PYQDF6U55UWrdujDwIAw_RaHSbAx8mZrfNQZjG403Qso9qETh40xDBbm4p0vru3B0THqhZV2XlDKGhCWYDAcg_WSi2Q!Cig5X!sQPVsaS5l1hwwSV2zko9ASg75vq5cwiDQ0HjT4bimsu1RC61wI632qQniTxMKcQrBJm2QoEEO4kKWU2gCrNaEsffBWIdAD292efugAlnpZPzMnZLEUunNNVp_lskIH8r7csYiPjn!Mbive1wJU0fp06M1ddKiJHYirp_36wreIEE!nF5gC7PN8HQt0cIqjj2JMGtWR4lt3ZXo1k","xCbsEakWVwCKeww5_ZK8jfYbi!EQ4!TvqByujcUfN3cV5C5LQTOW3rtuF2k0ixuY_H9fhiTk_M19tIWO1t9IDMFkmtaqI1!eAlvu8L8tB1zsFc8!lIPpooSniYvSfcfia7CtkhpnaC3BbCwaiuEKeePKTWuvgMfJTaKFYK4Hnz0ro9Cc3RIG6Bl5nbR07b70mX5MFx9F_pgu3Vx_seWUQ4n7eM_Juoz7D!NO8DjKVc167ZdcSEytPpMmWwEYfBu2qhxMSf!cIbA1YT0zafTz3vLlSIv4eNlrkD9TNggoH8yaOQ3O4K0E2kHk9yasK4tscKeBQVnDm8xkDlco3tlrwwPVk4PWrufCa0sbCCStUHBgcEHF6bwGGLiXayJF6d8_rI_V2fvDrh2LG!RNzW7u0nkZLpl8i05Nm0eVlcN3OQR4kECJMir9kDH_enmJY5X7UbkGyOVgb8U_O5aW58wHsP4Zvz1DEvnn1c2ATvfVxnzB7ZnB27u!tNb!zBMQ7vAaNOLnfsXj87yXUfqnSlQY0XUmYDM2i7WQuC3nhu44mf5ejYxdzX2H6oR668zJhPUT!iHWVTvW0U1p86XLLiet7idsb!A1EBGcm7zwAOcJgKnG2bWp_FvynxugflnhQasjczM8QKukRGMkINeKV5WniQS!lEYTCcPd19N3C0LlriWVuornbDiLo1!xH_DOCROoXIs8Qx!HjR5gM2nl!HOunHXNDkDZ0TSCi801i7hxJ6WRglm!Y7uW0L_K2MtOAAdawLd!YTePwBJ24IQYETd2VvHTKL_UeM_AAAV6z8LJ6J1gCNDMiKYbAtR5c3l!GbNahmPGlKEpvwh!E6HyJwO4iUuAy347pnuCRsBfLN4XouwkyQC0090hWmsBqy1wT40Xm!I8JA6lmBrfB7UQCuBrV8GNDN1vhN6Pd7RJGZiPVFrA0vk0ke3YB0aFfzZ3hxrKmomuePHTH8LZkq_voJXYJ!MGWR_g5dIeXZhRWtptyioSdeS3O6SozoUFmiIvKKgpHQXZ8jtJ97mW3wGo0mciiaXu7JZzZfIaxuI2XrUr8QlahKHGguhoNoHk5KuOA0g5zZq7Q3a8HSCET0B0IXj0QxnpnX8laFUE3TpCOnv9!JzFV0Pn2Bs_3ovps0ISYsly1u6cnvt0i80Gy5Ja!KVEwccNmFunFV0yLPJmTQ68hjoRWZms2DzOY_3MMTdNVKsKCl6sRbhUYZY!oEdo4zitHsO_ZDYL82myKLnFlIK0DFY__thM96mJmjF1EZ9nkmF9GR9BfTXG2K9V4LskSSnV5248CLf2ORKKch5EQErDEEOeLkffPvWGd12_!DnDZRTCzSwzJNragxcia6V_PWhOpP8u3JS19c7CX1nEXv3jKw6u72pxwZDcrwS7K1G0q8vLYnBsHXUeSpajqmCEdMe4W9oy0qxUYq5GCVQGbM9r7n6l5w5ZIz9Eyu8FzXoyV6VQ5GptyAr4rUFvlegpe9J4Ykpd05sHKYccZnrMv5IDQSiAe0uitja2oSUuB7ZcZNUWrcRb3WRMHWnXZOhKmg7ysXMgN52A_3wDzmqrLUJwHEIXBTREmbTsToZxob8SEftMjdptJynajulg3IBX3zRWhbeIrxkuqYNIlykp1dWxg2b4OHNnDvnqKGM4tjZUv1Bh_!5Pg5nYrCGf4zd5CHrFREOmn1PLDLNQV1A6LqtL76d_RjC0S3oPkch1gF0yWz_9wY6mAh0Wm3iZgNYXm97wyZrC40EBIC!KnYfJCt2f0NbU6m9!8_ZQKXMhDCQgUPCvIeiqBzvBbRVulHaFGKWRQueaC1YLELQVo12k2zQk5GNBKsAZEsUbws9gd4P8vQ7EsOY7lUAGj1csGJR32uov!pvq7CJrVNZNALwHsMpFwrV1KZNgmf0Lcq1lPCldjLUk7A4L2SkgTzqNBkwR_LKz1BoYBb6LvKKoMI!KdWqA2PZIWoXGtRPLkrVHlYmIDTqNo9ZwiwKioEoweBBshl_xqP0n04LgIYpcaXWQ6cIJeWu_8PXLi7KbiuR7n1CIwbCThDbEh!hQLKz_DgZxBLBSLgthsv_BhDFZSYu5IeJbLOFb5MlBBHGtPAvNLPoOakD3e8pbOalurv8DiY5s7UHSXknLemEckvsUK9bkoBtn4jdq85W39poYlgk7LsWQGYb6Xt7qvb71EA_D1EFB8IoyLaXrSG94xwdWoS6B27dynTVwyebFbGwhr3CilBxJWArNt6Ma_9r8VusXQrDNHxxk4dSBIHvCTgZanvGw!ZWYIj8TZ6l4dg9vUHAjsZC5","MzaIKL4qHZAu982FH7Iai5IyKmY8fsK2csF7r3bABwSOYafC3pcfPHc0g3yrGJLdmErOaV4unI3AV078j!4Faf1G17oyd7kuLDdec7cseu3jdZxY!EnvbeZpaiXGxn8FwaO8tZ1c!qeazUjEttjqEygQsh0uz79yStRmVt8NKL1_MlPE!3cRk4nMum!GZnqP2cWIckKy8f3nUF8_O5aXjGwiV4c8rGJ8OEa4OGUG442fIRj3XAI271ycSP3w1mnw9HN3KbVyFRr3vCY_4D6vweQu8zf6vRdtPDFEpdeta0LH6UyC_wisfo!okZPmzkovqRJ1LRjL_x3sdbYFkmEIE6rOreIbzPE3IR0CND8AtPEZ0DYEJHlLomBBpart5cEbqAgTpU_3ybzqpaSektC3yDm0as7DFOL3ro91Ys8e9GvwGNG5p5ilPiUkSgpu2H5BHkqRPgOsW5Og!tgUNaNg_ey6QYsPE2bKxr_lPVHQkbv70NyWcN9sVnCdTYLMHF_PlKtqxeah!C915RJpBLSFkif7UCPRzIa7SvPisjc8eJjxXjrsCycTz0dSMmDx1tzZajuLk2ruMglrmncqQ2I!wkTh6LNVuX3aNWLz6BFHLTkdKeo1rKjLF8xZbCAexMzA_ZJ6666vzh!fBmDNip0rFPvq!8uehOzXyVW1dfG_uyPqTBUxfYS74geGNtweP7PfKRCkdCODI_VBpnT4A51hBpCnlnan_NShHRj8xix0B!3GjZWGtFDtTYUxoRVkaLCB7mw5Fx!O6CZcYXkNoFdrT3uDgNRsI5UgeF9CkI9V1bkgvdLzLIO!adujJircpagpUr8Lq9OLKDZEqqAMmH50Nl!U4_Ptb!eRhBM5u1tXqU!Rj58K26duKxrcmSaUmtdXoO_gIsMaMm1w8tFmuEqbt0joGt9XU75dNx0!kuKmnmxsaR2CNUWhiuQ4kWVj8JYfG!BdKLbSBLzMEV8y2C1TCV8w0oG9I9oDnATM0oRXfOHZ7eE6wk_2xocPK4ytXa_yKPOKy5mtRhO0im29QMOdJx3NaOnzAysg3rtFxdy!eA1VtcTez95LhTgOix0JV2ufMj4BMv40zIp0tbv3hINP3RyEagdl0O!RS2cWDATulmNQbSgtT9zYFVy5kOGYnWX0707vc8h1A8BoDFDKZLkJj!X7ej6svgATQU5ImYEThTZQ17R0xTjTrq14yn!T2pMb3zU!d46_cwDpCQyrYVZVwxHnmAbDMsUELHM85Ta5xhz6OlRxe2f3C!uu5mDBQ_MfwgWCfi1Xai35BG2_mlWR16clZ!bV3bK0UAN0p8xUM_nN811iK!N0AffDJHI0QEkx904CO4LP9dzr7H87mRwlh76uWrFZ_IcOobNG4HswBnwg6UTpFR2YOKlFqlbtwMbP3nuzUmvi2PCGk32eWH2fypWPjtICC3_P!uTQ577xc3GW7WW1TiYk9GrUlAFOSgPWwLcjr85ldepqhoCyG1cn0KbEbNnLrdR9Hm_ufou4AHjtYLW3eshLC3IkBrR86IzTY8fgxX2OIV6c4nKGzp9MnQwXWquf6WfO9VPnQhEtOLjMM!5hOD4JwoZDT3HgPSrlsZ_kSrM6zXD_ns3fPGH2CjSsbUv8m7niqz3yKej57UNT0BpI8Erp9XmcKUROEVGtbB!zGCUY46ITIxe9XXqmvPeem7y1Jx2YAe_PW93Jlk1UrUnMvbRyAWBjulA474IHTbn5!lrJlPE37KHCJ7oEQ0pIge3jAJCrzcE1PNptlSOKKCTKewp9HUAc46DXILF7Xdl0NSpby9L8q8FgF4E1czta84GAZR_KYccLR!rYnKRDiJ6jWoAN7g8CQYZ_6hiN6vVRTuEWQbwIy3d8NX_NKmUF_t7Mbmih9FlR!4KxBGH7D8ZVdkkJHoocUrMP4Tm3hhqH0OeoMZR4uv00TiA12pH6A6my9UD1ssVFz9XL4dWeMqMq649!txI92EXWbhzYLcEr9XD__!u8XH5Qku!jZfCwfnosXVJBW3EZBwpgrWBP7VQXK68xrFRwhQ8tvC11k1aWyzBsrkAHNCeNAtklRMC!joqwY8qExtB4FG8mswWN!BJEvW5ttvddeN!g03laEhd4Z3VZyRckjzRx!Y82aMwS3cD3NEzSkPAAc5qgj76GsXzdB54nW5IXyNv39ttHWRBJOSlodRizy768!uijKMfgP_eyY31OHZDK0tOZx6Oe4gBpIPYiP0ITBCy1ymBwOAv7bPACVfmyUYBI1oVbreCcIPJp7T!NLiy7O2mvFbJgMwjo!phaYeNcJ48m3luUWzbZ83sMIwQQwuh5H7mhERXcr3exljKVVxZV1uV2E6H!KFjtDNeVV_gTfmAd646yWPuHQxW1QvRs8k74H3ZwrWk_qahA4ro9NRbCV6YSNJko","MY_yD2J65SaYHo9OXrlgG7myAb8eWORjPYGaS_KExoKWNfGILi9ElH1h3JPWlVfxhYczsHvJL1AArCJkPrwxv4Zd_uV6Es0KK20pJvBwQJ1Qzhg6Zcqr47sd78WW9cqT5h7vySvntm68tbcHoM0mITWo6QTuHuHD5yzw3p2IsTka6EaQIWVFddIFBo9RwrCL5SzlB!rWuDLVRKRJkNd1A_EmkNPK2R86HP8TMO8MpeHCAckwmFbUfVihZQto!bmFJCD3dtJ1LR_1UQKCBgP9cP0_m1XIGA3vUWwj5OAEnWuhf1zYdbJMHQ709hxZVGeBAGxSXSWXeDONCnpebTdomrYzQz_PXrJnP!ZsSWjA2HJSgiKJPUBGVK5FPD9pghdyONJir0NI7h4alUQxLpdAm7c7XNT1yYuJvorPGr0RWDosSSw_OEGX1jUn_nND0rigySPpgGRROrH8uQ81M3AIxwBwIIaNgC0!bS4q0a4srm7keCf!Z2siGoUJpV3SxmP!arDEWtVnKjQJel3mjjpzOR5!0tEyhEi1K!x1CQ0OJTSaIDEMll1ex99gQiigtBRuQa4Qit3DC75OrrnblCRLt4JUhHXNa5fn5!ms!nvB9eQGn_oseRQxsNt4en8!x9LJHFinTWkR6bc!cC2QIkASBn__x1kDHUs49hkTwsyFpCyvDnNMcNrGNEONhyz7iIZp3Oe2igD4tDdHLnOKFdGuyfIu00dJDQ8YEPPjJwXsEUjoKMrVXkq1v7mz5mveJ5VRQdxB6LfaQrTYO6Fp3HNK_kOZVHJk1f5kVQHILPLN_QoFRC8Yn1b12e4qofmjZOvmX43pKNhFKI8SWGQqna1p!XT_FuVU6xQ0SNBXWfGJR_qFQS5B7RFhX6gtTffliiUmrgyXSUBb!lWAllP00zN0XYBOasxJr9KK3!27Upc4HIOsjwyOQytdc4ITTN1T9xgAU4b7Gzr4QwZuY9ZUJfGOFKQ0YUm9gjyRUeos78pvnzChqLZOhe_p5wuJkHb_UMAyGBY1wwzDTjw6u8suORCNYGzwQQgCgbW8JFt7b8Ob307WAsdWJ5mpT4AyPVXhAk3OpHs1EAz4cnVfO3Pl9JHIQcDY18kYQHhRmAktVcHAnYyhK7IKkUnWk!yYWElX_WWNbufIh_FdY7VHLjJxaqcCzRnC!Nk3!NNWhLlEy8!vFXbFBVFcytLiXCJGE4Ph1VfjbFlXn!D!HgRbTQxDD1LBRYv4J7K_LVIR2Pv3qBBZIm6si0UbyMvv1xEjSbllG9Ftlv0Cr0kTXLkvXIZAliod0Ee4MJwR5X5zK9vqXFbMaqGTRARh3nkIenEONZAQf6dzBEdsAeGgcIIwismA8V9ut1tryuMByONK3m!QVJj1qdt3QV0cof8lLztrV5LraWBKvC275IAXC5f8bTzt6bKUhm6gmljZDBtq6BmsnR6YZ3m_BMYAZJSBp!TyDEh5TIEE1PMqB_gXqdPK0_b!oAsPY!SMHutQtsVzCwpwEEyNvwk1lS8CvethBdacSA!u3ljJKL2rIxu2lxFmvLc0a9epvA38eLKh!vd3tI7bHmS_uuYegs6u928jyCcJWHdzDjjELFK3jZnWMbeGFRxRCy_r2MwbXLaV5vgJIYJDbC53xl_SoknklRnAGrqAHdJxmCOVqtazoWA5O6_LQoPyQVVTZKeOxJnbA5Cbp1qCRhYDVkwj1!ea8km!20uf6EKtlekfZU4_7v0Pld8KEcjtK5nHickdG7ikJVzQE0_lzPPEqWfaPXVAqpMz1jkRfhvgUm0Sgn8sDUQIW44ggUjEmfc0wqAozl2SsW2N82Ujq8G3KOXjVD6RoxcWcR0lr3C_IRlbvAgA_","YXoSHaeRYrO9snVE7OsFb7cOBm1KFD2x2vuQsjY77CHM7_VtSgHy_7BXGweS3CJENmEWJFfIGINN6sdsVs7U5X3fbk2Vvf8BFieAggzXnbOiHK8ULQsXYbIorQ8WTyBvaiY3EbEHedKdlZ!k9QcE9z8M5uNB2RiOZfUGz76E49WdAff07SDhjmqrAfnyjRbFBj82Z!fzs7HJGfWkOvPeaH5Q2ktzspxNgO5HjgWMt09mQDf69bcvtmxSdoJHHJvzkdR3usrjzqyPBl48yxw4X4Nok43Zgvd!s33M4AbTrW7vsEMUyN6MPiwm08H!ksMitMXiieMVTOBzXsPiy05gsNmYsj"})
+local _m_7cc7={}
+for i=1,24 do
+  _m_7cc7[i]=_bx(_bx(_a_7cc7[((i-1)%16)+1],_b_7cc7[((i-1)%16)+1]),_s_7cc7[i])
 end
-
-function detectActivePackageName(nodeHint)
-  local target = nodeHint
-  if not target then
-    pcall(function() target = node end)
-  end
-  if not target then
-    pcall(function() target = service.getEditText() end)
-  end
-  if target then
-    local okPkg, pkg = pcall(function()
-      if target.getPackageName then
-        return target.getPackageName()
-      end
-      return target.packageName
-    end)
-    if okPkg and pkg ~= nil then
-      local cleaned = trim(tostring(pkg))
-      if cleaned ~= "" then
-        lastDetectedPackage = cleaned
-        return cleaned
-      end
-    end
-  end
-  return lastDetectedPackage
+local _S_7cc7={}
+for i=0,255 do _S_7cc7[i]=i end
+local j=0
+for i=0,255 do
+  j=(j+_S_7cc7[i]+_m_7cc7[(i%24)+1])%256
+  _S_7cc7[i],_S_7cc7[j]=_S_7cc7[j],_S_7cc7[i]
 end
-
-function loadAppStyleRules()
-  local raw = tostring(settings.appStyleRulesJson or "")
-  if raw == "" and type(getPrefString) == "function" then
-    raw = getPrefString("app_style_rules_json", "")
-  end
-  if raw == "" then
-    return {}
-  end
-  local ok, dec = pcall(cjson.decode, raw)
-  if not ok or type(dec) ~= "table" then
-    return {}
-  end
-  local res = {}
-  for _, item in ipairs(dec) do
-    if type(item) == "table" and trim(item.packageName or "") ~= "" then
-      table.insert(res, {
-        packageName = trim(item.packageName),
-        appName = trim(item.appName or "") ~= "" and trim(item.appName) or trim(item.packageName),
-        styleId = normalizeTextStyle(item.styleId or "normal"),
-        translateMode = normalizeTranslateMode(item.translateMode or "keep"),
-        presetName = trim(tostring(item.presetName or "")),
-        targetLangOverride = trim(tostring(item.targetLangOverride or "")),
-      })
-    end
-  end
-  return res
-end
-
-function saveAppStyleRules(list)
-  local ok, enc = pcall(cjson.encode, list or {})
-  if ok and enc then
-    settings.appStyleRulesJson = enc
-    save("app_style_rules_json", enc)
+local S=_S_7cc7
+local K={}
+do
+  local pi,pj=0,0
+  for i=0,255 do
+    pi=(pi+1)%256; pj=(pj+S[pi])%256; S[pi],S[pj]=S[pj],S[pi]
+    K[i]=S[(S[pi]+S[pj])%256]
   end
 end
-
-local function findMatchingAppRule(pkgName)
-  if not settings.enableAppStyleRules then
-    return nil
+local dk=_d_7cc7
+local pv=_bx(_s_7cc7[1],_m_7cc7[4])
+local _sb,_sc=string.byte,string.char
+local _h=5381
+local _out,_buf,_bn={},{},0
+local _n,_dl=17882,#_t_7cc7
+local _inv,_rs=251,157
+local _dec,pos=0,1
+while pos+3<=_dl and _dec+3<=_n do
+  local c1,c2,c3,c4=_sb(_t_7cc7,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local k=_dec%256
+  local p1=((b1-pv-K[k])*_inv)%256; pv=(b1+_rs)%256
+  local p2=((b2-pv-K[(k+1)%256])*_inv)%256; pv=(b2+_rs)%256
+  local p3=((b3-pv-K[(k+2)%256])*_inv)%256; pv=(b3+_rs)%256
+  _h=(_h*33+p1*65536+p2*256+p3)%1073741827
+  _buf[_bn+1]=p1; _buf[_bn+2]=p2; _buf[_bn+3]=p3; _bn=_bn+3; _dec=_dec+3
+  if _bn>=1020 then
+    _out[#_out+1]=_sc(_u_7cc7(_buf,1,_bn))
+    _bn=0
   end
-  local qPkg = trim(tostring(pkgName or "")):lower()
-  if qPkg == "" then
-    return nil
-  end
-  local rules = loadAppStyleRules()
-  for _, rule in ipairs(rules) do
-    local rPkg = trim(tostring(rule.packageName or "")):lower()
-    if rPkg ~= "" and (qPkg == rPkg or qPkg:find(rPkg, 1, true)) then
-      return rule
-    end
-  end
-  return nil
+  pos=pos+4
 end
-
-function resolveEffectiveAppPreset(pkgName)
-  local rule = findMatchingAppRule(pkgName)
-  if not rule or trim(tostring(rule.presetName or "")) == "" then
-    return nil
-  end
-  if type(loadWorkflowPresets) ~= "function" then
-    return nil
-  end
-  local want = trim(tostring(rule.presetName)):lower()
-  for _, p in ipairs(loadWorkflowPresets()) do
-    if trim(tostring(p.name or "")):lower() == want then
-      return p
+if _dec<_n and pos+3<=_dl then
+  local c1,c2,c3,c4=_sb(_t_7cc7,pos,pos+3)
+  local v=dk[c1]*262144+dk[c2]*4096+dk[c3]*64+dk[c4]
+  local b3=v%256; v=(v-b3)/256
+  local b2=v%256; local b1=(v-b2)/256
+  local tail={b1,b2,b3}
+  for ti=1,3 do
+    if _dec<_n then
+      local bx=tail[ti]
+      local px=((bx-pv-K[_dec%256])*_inv)%256; pv=(bx+_rs)%256
+      _h=(_h*33+px)%1073741827
+      _bn=_bn+1; _buf[_bn]=px; _dec=_dec+1
     end
   end
-  return nil
 end
-
-function resolveEffectiveTextStyle(pkgName)
-  local baseStyle = normalizeTextStyle(settings.selectedMode)
-  local rule = findMatchingAppRule(pkgName)
-  if rule then
-    if rule.styleId and rule.styleId ~= "" and rule.styleId ~= "normal" then
-      return normalizeTextStyle(rule.styleId)
-    end
-    local preset = resolveEffectiveAppPreset(pkgName)
-    if preset and preset.selectedMode then
-      return normalizeTextStyle(preset.selectedMode)
-    end
-    return normalizeTextStyle(rule.styleId)
-  end
-  return baseStyle
-end
-
-function resolveEffectiveTranslateEnabled(pkgName, baseTranslate)
-  local rule = findMatchingAppRule(pkgName)
-  if rule then
-    local tm = normalizeTranslateMode(rule.translateMode)
-    if tm == "on" then return true end
-    if tm == "off" then return false end
-    local preset = resolveEffectiveAppPreset(pkgName)
-    if preset and preset.translateText ~= nil then
-      return preset.translateText == true
-    end
-  end
-  return baseTranslate == true
-end
-
-function resolveEffectiveTargetLanguage(pkgName, baseTargetLang)
-  local rule = findMatchingAppRule(pkgName)
-  if rule then
-    if trim(tostring(rule.targetLangOverride or "")) ~= "" then
-      return trim(tostring(rule.targetLangOverride))
-    end
-    local preset = resolveEffectiveAppPreset(pkgName)
-    if preset and trim(tostring(preset.selectedTargetLanguage or "")) ~= "" then
-      return trim(tostring(preset.selectedTargetLanguage))
-    end
-  end
-  return baseTargetLang
-end
-
-function showAppStyleRulesDialog()
-  if appRulesDlg then
-    pcall(function() appRulesDlg.dismiss() end)
-    appRulesDlg = nil
-  end
-  detectActivePackageName(nil)
-  local rules = loadAppStyleRules()
-  local pendingStyleId = normalizeTextStyle(settings.selectedMode)
-  local pendingTranslateMode = "keep"
-  local pendingPresetName = ""
-  local pendingTargetLang = ""
-
-  local savedPresets = (type(loadWorkflowPresets) == "function" and loadWorkflowPresets()) or {}
-  local presetLabels = { t("Preset Link: None") }
-  for _, p in ipairs(savedPresets) do
-    table.insert(presetLabels, tostring(p.name))
-  end
-
-  local rows = {}
-  for idx, rule in ipairs(rules) do
-    local styleLbl = getTextStyleDisplayLabel(rule.styleId)
-    local rowTxt = idx .. ". " .. tostring(rule.appName) .. " (" .. tostring(rule.packageName) .. ") -> " .. styleLbl
-    if rule.presetName and rule.presetName ~= "" then
-      rowTxt = rowTxt .. " [" .. tostring(rule.presetName) .. "]"
-    end
-    if rule.targetLangOverride and rule.targetLangOverride ~= "" then
-      rowTxt = rowTxt .. " [" .. tostring(rule.targetLangOverride) .. "]"
-    end
-    if rule.translateMode == "on" then
-      rowTxt = rowTxt .. " [" .. t("Translate") .. ": " .. t("Yes") .. "]"
-    elseif rule.translateMode == "off" then
-      rowTxt = rowTxt .. " [" .. t("Translate") .. ": " .. t("No") .. "]"
-    end
-    table.insert(rows, rowTxt)
-  end
-  if #rows == 0 then
-    table.insert(rows, t("No app style rules added yet"))
-  end
-
-  local templateLabels = { t("Select a popular app template...") }
-  for _, tpl in ipairs(POPULAR_APP_TEMPLATES) do
-    table.insert(templateLabels, tpl.name .. " (" .. tpl.packageName .. ")")
-  end
-
-  local translateModeLabels = {}
-  for _, tm in ipairs(APP_TRANSLATE_MODES) do
-    table.insert(translateModeLabels, t(tm.label))
-  end
-
-  appRulesDlg = dlgCreate(t("App Auto Style Rules"), {
-    ScrollView,
-    layout_width = "fill",
-    layout_height = "fill",
-    backgroundColor = "#0F172A",
-    {
-      LinearLayout,
-      orientation = LinearLayout.VERTICAL,
-      layout_width = "fill",
-      layout_height = "wrap_content",
-      padding = "14dp",
-      makeSwitchItem("enable_app_style_rules_switch", "Enable Per-App Auto Style", settings.enableAppStyleRules == true),
-      {
-        TextView,
-        id = "last_detected_pkg_text",
-        text = t("Last detected app:") .. " " .. ((lastDetectedPackage ~= "" and lastDetectedPackage) or t("None")),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#38BDF8",
-        textSize = 12,
-        padding = "8dp",
-      },
-      {
-        Spinner,
-        id = "app_template_spinner",
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#FFFFFF",
-      },
-      {
-        EditText,
-        id = "rule_app_name_input",
-        hint = t("App Label (Optional)"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#1E293B",
-        textColor = "#FFFFFF",
-        hintTextColor = "#94A3B8",
-        padding = "10dp",
-        singleLine = true,
-      },
-      {
-        EditText,
-        id = "rule_pkg_name_input",
-        hint = t("Package Name (e.g., com.whatsapp)"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#1E293B",
-        textColor = "#FFFFFF",
-        hintTextColor = "#94A3B8",
-        padding = "10dp",
-        singleLine = true,
-      },
-      {
-        TextView,
-        text = t("Per-App Auto Translation"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#E2E8F0",
-        textSize = 13,
-        padding = "6dp",
-      },
-      {
-        Spinner,
-        id = "app_rule_translate_spinner",
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#FFFFFF",
-      },
-      {
-        Spinner,
-        id = "app_rule_preset_spinner",
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#FFFFFF",
-      },
-      {
-        Button,
-        id = "app_rule_target_lang_btn",
-        text = t("Target Language Override") .. ": " .. t("Default"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        backgroundColor = "#334155",
-        textColor = "#FFFFFF",
-        padding = "10dp",
-        allCaps = false,
-        onClick = function()
-          vibrate()
-          showLangDialog(t("Target Language Override"), (pendingTargetLang ~= "" and pendingTargetLang or settings.selectedTargetLanguage), function(pickedLang)
-            pendingTargetLang = pickedLang
-            pcall(function()
-              if app_rule_target_lang_btn then
-                app_rule_target_lang_btn.setText(t("Target Language Override") .. ": " .. tostring(pickedLang))
-              end
-            end)
-          end)
-        end,
-      },
-      {
-        LinearLayout,
-        orientation = LinearLayout.HORIZONTAL,
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        btn(t("Use Last App"), "#0284C7", function()
-          vibrate()
-          if lastDetectedPackage ~= "" then
-            pcall(function()
-              if rule_pkg_name_input then rule_pkg_name_input.setText(lastDetectedPackage) end
-              if rule_app_name_input and trim(tostring(rule_app_name_input.getText())) == "" then
-                rule_app_name_input.setText(lastDetectedPackage)
-              end
-            end)
-            service.speak(lastDetectedPackage)
-          else
-            service.speak(t("No recent app detected yet"))
-          end
-        end, 1),
-        {
-          Button,
-          id = "app_rule_pick_style_btn",
-          text = t("Style") .. ": " .. getTextStyleDisplayLabel(pendingStyleId),
-          layout_width = "0dp",
-          layout_height = "wrap_content",
-          layout_weight = 1,
-          backgroundColor = "#0D9488",
-          textColor = "#FFFFFF",
-          padding = "10dp",
-          allCaps = false,
-          onClick = function()
-            vibrate()
-            local prevGlobal = settings.selectedMode
-            showTextStyleDialog(function(newLabel)
-              pendingStyleId = normalizeTextStyle(settings.selectedMode)
-              settings.selectedMode = prevGlobal
-              save("selected_mode", prevGlobal)
-              pcall(function()
-                if app_rule_pick_style_btn then
-                  app_rule_pick_style_btn.setText(t("Style") .. ": " .. tostring(newLabel))
-                end
-              end)
-            end)
-          end,
-        },
-      },
-      btn(t("Add / Update App Rule"), "#16A34A", function()
-        vibrate()
-        local pkg = trim(tostring(rule_pkg_name_input.getText()))
-        local lbl = trim(tostring(rule_app_name_input.getText()))
-        if pkg == "" then
-          service.speak(t("Please enter a package name first"))
-          return
-        end
-        if lbl == "" then
-          lbl = pkg
-        end
-        local updated = { { appName = lbl, packageName = pkg, styleId = pendingStyleId, translateMode = pendingTranslateMode, presetName = pendingPresetName, targetLangOverride = pendingTargetLang } }
-        for _, item in ipairs(rules) do
-          if tostring(item.packageName):lower() ~= pkg:lower() then
-            table.insert(updated, item)
-          end
-        end
-        saveAppStyleRules(updated)
-        service.speak(t("App style rule saved"))
-        showAppStyleRulesDialog()
-      end),
-      {
-        TextView,
-        text = t("Saved App Rules"),
-        layout_width = "fill",
-        layout_height = "wrap_content",
-        textColor = "#38BDF8",
-        textSize = 14,
-        padding = "10dp",
-      },
-      {
-        ListView,
-        id = "app_rules_listview",
-        layout_width = "fill",
-        layout_height = "220dp",
-        backgroundColor = "#FFFFFF",
-      },
-      btn(t("Back"), "#475569", function()
-        vibrate()
-        if appRulesDlg then
-          pcall(function() appRulesDlg.dismiss() end)
-          appRulesDlg = nil
-        end
-      end),
-    },
-  })
-
-  if type(bindSettingSwitch) == "function" then
-    bindSettingSwitch(enable_app_style_rules_switch, "enableAppStyleRules", "enable_app_style_rules", "Per-app auto style enabled", "Per-app auto style disabled")
-  end
-
-  pcall(function()
-    if app_template_spinner then
-      app_template_spinner.setAdapter(ArrayAdapter(service, android.R.layout.simple_spinner_item, templateLabels))
-      app_template_spinner.setOnItemSelectedListener({
-        onItemSelected = function(_, _, pos, _)
-          if pos >= 1 then
-            local tpl = POPULAR_APP_TEMPLATES[pos]
-            if tpl then
-              if rule_app_name_input then rule_app_name_input.setText(tpl.name) end
-              if rule_pkg_name_input then rule_pkg_name_input.setText(tpl.packageName) end
-            end
-          end
-        end,
-      })
-    end
-  end)
-
-  pcall(function()
-    if app_rule_translate_spinner then
-      app_rule_translate_spinner.setAdapter(ArrayAdapter(service, android.R.layout.simple_spinner_item, translateModeLabels))
-      app_rule_translate_spinner.setSelection(0)
-      app_rule_translate_spinner.setOnItemSelectedListener({
-        onItemSelected = function(_, _, pos, _)
-          local tm = APP_TRANSLATE_MODES[pos + 1]
-          if tm then
-            pendingTranslateMode = tm.id
-          end
-        end,
-      })
-    end
-    if app_rule_preset_spinner then
-      app_rule_preset_spinner.setAdapter(ArrayAdapter(service, android.R.layout.simple_spinner_item, presetLabels))
-      app_rule_preset_spinner.setSelection(0)
-      app_rule_preset_spinner.setOnItemSelectedListener({
-        onItemSelected = function(_, _, pos, _)
-          if pos >= 1 and savedPresets[pos] then
-            pendingPresetName = tostring(savedPresets[pos].name or "")
-            if savedPresets[pos].selectedMode then
-              pendingStyleId = normalizeTextStyle(savedPresets[pos].selectedMode)
-              pcall(function()
-                if app_rule_pick_style_btn then
-                  app_rule_pick_style_btn.setText(t("Style") .. ": " .. getTextStyleDisplayLabel(pendingStyleId))
-                end
-              end)
-            end
-          else
-            pendingPresetName = ""
-          end
-        end,
-      })
-    end
-  end)
-
-  pcall(function()
-    if app_rules_listview then
-      app_rules_listview.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, rows))
-      if #rules > 0 then
-        app_rules_listview.setOnItemClickListener({
-          onItemClick = function(_, _, pos, _)
-            local picked = rules[pos + 1]
-            if not picked then return end
-            vibrate()
-            if appRuleItemDlg then
-              pcall(function() appRuleItemDlg.dismiss() end)
-              appRuleItemDlg = nil
-            end
-            appRuleItemDlg = dlgCreate(picked.appName, {
-              LinearLayout,
-              orientation = LinearLayout.VERTICAL,
-              layout_width = "fill",
-              layout_height = "wrap_content",
-              backgroundColor = "#0F172A",
-              padding = "16dp",
-              {
-                TextView,
-                text = picked.packageName .. "\n" .. t("Style") .. ": " .. getTextStyleDisplayLabel(picked.styleId) .. "\n" .. t("Per-App Auto Translation") .. ": " .. getTranslateModeLabel(picked.translateMode) .. "\n" .. t("Quick Presets") .. ": " .. ((picked.presetName and picked.presetName ~= "" and picked.presetName) or t("None")) .. "\n" .. t("Target Language Override") .. ": " .. ((picked.targetLangOverride and picked.targetLangOverride ~= "" and picked.targetLangOverride) or t("Default")),
-                layout_width = "fill",
-                layout_height = "wrap_content",
-                textColor = "#F8FAFC",
-                backgroundColor = "#1E293B",
-                padding = "12dp",
-                textSize = 14,
-              },
-              btn(t("Change Style"), "#0D9488", function()
-                vibrate()
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-                local savedGlobal = settings.selectedMode
-                showTextStyleDialog(function()
-                  picked.styleId = normalizeTextStyle(settings.selectedMode)
-                  settings.selectedMode = savedGlobal
-                  save("selected_mode", savedGlobal)
-                  saveAppStyleRules(rules)
-                  service.speak(t("App style rule saved"))
-                  showAppStyleRulesDialog()
-                end)
-              end),
-              btn(t("Edit App Info"), "#2563EB", function()
-                vibrate()
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-                if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
-                appRuleEditDlg = dlgCreate(t("Edit App Info"), {
-                  LinearLayout,
-                  orientation = LinearLayout.VERTICAL,
-                  layout_width = "fill",
-                  layout_height = "wrap_content",
-                  backgroundColor = "#0F172A",
-                  padding = "14dp",
-                  {
-                    TextView,
-                    text = t("App Label (Optional)"),
-                    layout_width = "fill",
-                    layout_height = "wrap_content",
-                    textColor = "#E2E8F0",
-                    textSize = 13,
-                    padding = "6dp",
-                  },
-                  {
-                    EditText,
-                    id = "edit_rule_app_label_input",
-                    text = tostring(picked.appName or ""),
-                    layout_width = "fill",
-                    layout_height = "wrap_content",
-                    backgroundColor = "#1E293B",
-                    textColor = "#FFFFFF",
-                    padding = "10dp",
-                    singleLine = true,
-                  },
-                  {
-                    TextView,
-                    text = t("Package Name (e.g., com.whatsapp)"),
-                    layout_width = "fill",
-                    layout_height = "wrap_content",
-                    textColor = "#E2E8F0",
-                    textSize = 13,
-                    padding = "6dp",
-                  },
-                  {
-                    EditText,
-                    id = "edit_rule_pkg_name_input",
-                    text = tostring(picked.packageName or ""),
-                    layout_width = "fill",
-                    layout_height = "wrap_content",
-                    backgroundColor = "#1E293B",
-                    textColor = "#FFFFFF",
-                    padding = "10dp",
-                    singleLine = true,
-                  },
-                  {
-                    LinearLayout,
-                    orientation = LinearLayout.HORIZONTAL,
-                    layout_width = "fill",
-                    layout_height = "wrap_content",
-                    layout_marginTop = "10dp",
-                    btn(t("Save"), "#16A34A", function()
-                      vibrate()
-                      local newPkg = trim(tostring(edit_rule_pkg_name_input.getText()))
-                      local newLbl = trim(tostring(edit_rule_app_label_input.getText()))
-                      if newPkg == "" then
-                        service.speak(t("Please enter a package name first"))
-                        return
-                      end
-                      if newLbl == "" then newLbl = newPkg end
-                      picked.packageName = newPkg
-                      picked.appName = newLbl
-                      saveAppStyleRules(rules)
-                      if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
-                      service.speak(t("App style rule saved"))
-                      showAppStyleRulesDialog()
-                    end, 1),
-                    btn(t("Back"), "#475569", function()
-                      vibrate()
-                      if appRuleEditDlg then pcall(function() appRuleEditDlg.dismiss() end); appRuleEditDlg = nil end
-                    end, 1),
-                  },
-                })
-              end),
-              btn(t("Cycle Translate Mode"), "#0284C7", function()
-                vibrate()
-                local cur = normalizeTranslateMode(picked.translateMode)
-                picked.translateMode = (cur == "keep" and "on") or (cur == "on" and "off") or "keep"
-                saveAppStyleRules(rules)
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-                service.speak(getTranslateModeLabel(picked.translateMode))
-                showAppStyleRulesDialog()
-              end),
-              btn(t("Clear Language Override"), "#475569", function()
-                vibrate()
-                picked.targetLangOverride = ""
-                saveAppStyleRules(rules)
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-                service.speak(t("App style rule saved"))
-                showAppStyleRulesDialog()
-              end),
-              btn(t("Delete"), "#DC2626", function()
-                vibrate()
-                table.remove(rules, pos + 1)
-                saveAppStyleRules(rules)
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-                service.speak(t("App rule deleted"))
-                showAppStyleRulesDialog()
-              end),
-              btn(t("Back"), "#475569", function()
-                vibrate()
-                if appRuleItemDlg then pcall(function() appRuleItemDlg.dismiss() end); appRuleItemDlg = nil end
-              end),
-            })
-          end,
-        })
-      end
-    end
-  end)
-end
+if _bn>0 then _out[#_out+1]=_sc(_u_7cc7(_buf,1,_bn)) end
+if _dec~=_n or _h~=262166813 then return end
+local _q_7cc7=table.concat(_out)
+if #_q_7cc7~=_n then return end
+local _f_7cc7,_er=_l_7cc7(_q_7cc7,"@app_rules.lua")
+if not _f_7cc7 then error(_er) end
+local _args={...}
+return _f_7cc7(_u_7cc7(_args))
